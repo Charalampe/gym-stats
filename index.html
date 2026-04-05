@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Résultats Gym - Compétition Départementale 92 - Rueil-Malmaison</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', system-ui, sans-serif; background: #f0f2f5; color: #1a1a2e; padding: 16px; }
+    h1 { text-align: center; font-size: 1.4rem; margin-bottom: 4px; }
+    .subtitle { text-align: center; color: #666; font-size: 0.85rem; margin-bottom: 16px; }
+
+    /* Category selector */
+    .cat-tabs { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 16px; }
+    .cat-tab {
+      padding: 8px 16px; border: 2px solid #ddd; border-radius: 10px; cursor: pointer;
+      font-size: 0.8rem; font-weight: 600; color: #555; background: #fff;
+      transition: all 0.2s; text-align: center;
+    }
+    .cat-tab:hover { border-color: #2d6cdf; color: #2d6cdf; }
+    .cat-tab.active { background: #1a1a2e; color: #fff; border-color: #1a1a2e; }
+    .cat-tab .cat-count { display: block; font-size: 0.7rem; font-weight: 400; color: inherit; opacity: 0.7; }
+
+    .cat-content { display: none; }
+    .cat-content.active { display: block; }
+
+    /* Sub-tabs */
+    .sub-tabs { display: flex; gap: 4px; margin-bottom: 14px; justify-content: center; }
+    .sub-tab {
+      padding: 6px 16px; border: none; background: #e0e0e0; border-radius: 8px 8px 0 0;
+      cursor: pointer; font-size: 0.8rem; font-weight: 600; color: #555; transition: all 0.15s;
+    }
+    .sub-tab:hover { background: #d0d0d0; }
+    .sub-tab.active { background: #1a1a2e; color: #fff; }
+    .sub-content { display: none; }
+    .sub-content.active { display: block; }
+
+    /* Stats */
+    .stats { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-bottom: 14px; }
+    .stat-card { background: #fff; border-radius: 10px; padding: 10px 16px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); text-align: center; min-width: 100px; }
+    .stat-card .val { font-size: 1.2rem; font-weight: 700; color: #2d6cdf; }
+    .stat-card .lbl { font-size: 0.7rem; color: #888; margin-top: 2px; }
+
+    /* Controls */
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; margin-bottom: 12px; }
+    .controls label { font-size: 0.8rem; font-weight: 600; color: #444; }
+    .controls select, .controls input { padding: 5px 8px; border: 1px solid #ccc; border-radius: 6px; font-size: 0.8rem; background: #fff; }
+    .controls input { width: 180px; }
+    .reset-btn { padding: 5px 12px; background: #e74c3c; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-size: 0.75rem; }
+    .reset-btn:hover { background: #c0392b; }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; background: #fff; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.07); margin-bottom: 16px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+    th { background: #1a1a2e; color: #fff; padding: 8px 10px; text-align: left; cursor: pointer; user-select: none; white-space: nowrap; }
+    th:hover { background: #2d2d4e; }
+    th .arrow { margin-left: 3px; font-size: 0.65rem; opacity: 0.5; }
+    th.sorted-asc .arrow::after { content: '▲'; }
+    th.sorted-desc .arrow::after { content: '▼'; }
+    th:not(.sorted-asc):not(.sorted-desc) .arrow::after { content: '⇅'; }
+    td { padding: 6px 10px; border-bottom: 1px solid #eee; white-space: nowrap; }
+    tr:hover td { background: #f5f8ff; }
+    td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    td.rank { text-align: center; font-weight: 700; color: #888; }
+    td.total { font-weight: 700; color: #2d6cdf; }
+    .bar-cell { position: relative; }
+    .bar-cell .bar { position: absolute; left: 0; top: 2px; bottom: 2px; background: rgba(45,108,223,0.08); border-radius: 3px; z-index: 0; }
+    .bar-cell span { position: relative; z-index: 1; }
+
+    /* Team expandable */
+    .team-row { cursor: pointer; }
+    .team-row:hover td { background: #f0f4ff; }
+    .team-row td:first-child::before { content: '▶ '; font-size: 0.65rem; color: #aaa; display: inline-block; }
+    .team-row.expanded td:first-child::before { content: '▼ '; color: #2d6cdf; }
+    .member-row td { background: #fafbfe; font-size: 0.75rem; color: #555; }
+    .member-row td:first-child { padding-left: 28px; }
+    .member-hidden { display: none; }
+
+    /* Timeline */
+    .viz-wrap { background: #fff; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.07); padding: 20px; margin-bottom: 16px; }
+    .viz-wrap h3 { font-size: 0.9rem; color: #1a1a2e; margin-bottom: 4px; }
+    .viz-hint { font-size: 0.72rem; color: #999; margin-bottom: 12px; }
+
+    .swim-lane { position: relative; margin-bottom: 6px; }
+    .swim-lane-label { font-size: 0.72rem; font-weight: 700; color: #555; width: 44px; text-align: right; position: absolute; left: 0; top: 50%; transform: translateY(-50%); }
+    .swim-lane-track { margin-left: 48px; margin-right: 48px; position: relative; height: 32px; background: linear-gradient(90deg, rgba(231,76,60,0.03), rgba(46,204,113,0.03)); border-radius: 5px; border-bottom: 1px solid #f0f0f0; }
+
+    .tl-dot {
+      position: absolute; width: 11px; height: 11px; border-radius: 50%; top: 50%;
+      transform: translate(-50%, -50%); cursor: pointer; border: 1.5px solid #fff;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.15); transition: transform 0.12s; z-index: 1;
+    }
+    .tl-dot:hover { transform: translate(-50%, -50%) scale(1.7); box-shadow: 0 2px 8px rgba(0,0,0,0.3); z-index: 100; }
+
+    .tl-axis { position: relative; height: 3px; background: #e0e0e0; border-radius: 2px; margin: 0 48px; }
+    .tl-tick { position: absolute; top: -5px; width: 1px; height: 13px; background: #ccc; }
+    .tl-tick-label { position: absolute; top: 12px; font-size: 0.65rem; color: #999; transform: translateX(-50%); }
+
+    .tl-tooltip {
+      display: none; position: fixed; background: #1a1a2e; color: #fff; padding: 8px 12px;
+      border-radius: 8px; font-size: 0.75rem; line-height: 1.4; pointer-events: none; z-index: 1000;
+      max-width: 250px; box-shadow: 0 4px 14px rgba(0,0,0,0.25);
+    }
+
+    /* Team viz bars */
+    .team-bar-row { display: flex; align-items: center; margin-bottom: 6px; gap: 6px; }
+    .team-bar-label { width: 180px; min-width: 180px; font-size: 0.72rem; text-align: right; color: #444; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .team-bar-track { flex: 1; height: 22px; background: #f0f0f0; border-radius: 5px; position: relative; }
+    .team-bar-range { position: absolute; top: 3px; bottom: 3px; border-radius: 3px; opacity: 0.35; }
+    .team-bar-dot { position: absolute; width: 7px; height: 7px; border-radius: 50%; top: 50%; transform: translate(-50%, -50%); border: 1px solid #fff; z-index: 2; }
+    .team-bar-val { width: 65px; min-width: 65px; font-size: 0.75rem; font-weight: 700; color: #2d6cdf; text-align: right; }
+
+    .viz-legend { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; justify-content: center; }
+    .viz-legend-item { display: flex; align-items: center; gap: 4px; font-size: 0.68rem; color: #555; cursor: pointer; padding: 2px 6px; border-radius: 10px; }
+    .viz-legend-item:hover { background: #f0f0f0; }
+    .viz-legend-item.dimmed { opacity: 0.25; }
+    .viz-legend-dot { width: 9px; height: 9px; border-radius: 50%; border: 1px solid rgba(0,0,0,0.12); }
+
+    /* Gaps table */
+    .gap-bar-bg { background: #f0f0f0; border-radius: 3px; height: 12px; position: relative; }
+    .gap-bar-fill { height: 100%; border-radius: 3px; }
+
+    .section-title { font-size: 0.9rem; font-weight: 700; color: #1a1a2e; margin: 16px 0 8px; }
+  </style>
+</head>
+<body>
+
+<h1>Compétition Départementale 92 — GAF</h1>
+<p class="subtitle">Rueil-Malmaison · Saison 2026 · Fédérale B & Trophée ID</p>
+
+<div class="cat-tabs" id="cat-tabs">
+  <div class="cat-tab active" data-cat="0">
+    Fédéral B 7 ans
+    <span class="cat-count">23 gym. · 5 éq.</span>
+  </div>
+  <div class="cat-tab" data-cat="1">
+    Fédéral B 8-10 ans
+    <span class="cat-count">44 gym. · 10 éq.</span>
+  </div>
+  <div class="cat-tab" data-cat="2">
+    Federale B 7-8 ans GAF
+    <span class="cat-count">15 gym. · 4 éq.</span>
+  </div>
+  <div class="cat-tab" data-cat="3">
+    Federale B 7-9 ans GAF
+    <span class="cat-count">58 gym. · 13 éq.</span>
+  </div>
+  <div class="cat-tab" data-cat="4">
+    Trophée ID 10-13 ans
+    <span class="cat-count">39 gym. · 9 éq.</span>
+  </div>
+  <div class="cat-tab" data-cat="5">
+    Trophée ID 9-11 ans
+    <span class="cat-count">45 gym. · 10 éq.</span>
+  </div>
+</div>
+
+
+<div class="cat-content active" id="cat0">
+
+  <div class="stats" id="cat0-stats"></div>
+
+  <div class="sub-tabs">
+    <button class="sub-tab active" data-sub="cat0-ind">Classement Individuel</button>
+    <button class="sub-tab" data-sub="cat0-viz">Visualisation Ecarts</button>
+    <button class="sub-tab" data-sub="cat0-team">Pivot par Equipe</button>
+    <button class="sub-tab" data-sub="cat0-club">Pivot par Club</button>
+  </div>
+
+  <!-- Individual -->
+  <div class="sub-content active" id="cat0-ind">
+    <div class="controls">
+      <label>Recherche :</label>
+      <input type="text" data-search="cat0" placeholder="Nom, prénom, club...">
+      <label>Club :</label>
+      <select data-filter-club="cat0"><option value="">Tous</option><option value="ASSOCIATION DE LOISIRS CULTURELLE ET EDUCATIVE ANTONY">ASSOCIATION DE LOISIRS CULTURELLE ET EDUCATIVE ANTONY</option><option value="CLAMART GYM. 92">CLAMART GYM. 92</option><option value="SOCIETE MUNICIPALE PUTEAUX">SOCIETE MUNICIPALE PUTEAUX</option><option value="TOURISTES DE SURESNES">TOURISTES DE SURESNES</option></select>
+      <button class="reset-btn" data-reset="cat0">Reset</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th data-sort="cat0" data-col="rank">Pos.<span class="arrow"></span></th>
+          <th data-sort="cat0" data-col="lastname">Nom<span class="arrow"></span></th>
+          <th data-sort="cat0" data-col="firstname">Prénom<span class="arrow"></span></th>
+          <th data-sort="cat0" data-col="club">Club<span class="arrow"></span></th>
+          <th data-sort="cat0" data-col="Saut">Saut<span class="arrow"></span></th><th data-sort="cat0" data-col="Barres asymétriques">Barres<span class="arrow"></span></th><th data-sort="cat0" data-col="Poutre">Poutre<span class="arrow"></span></th><th data-sort="cat0" data-col="Sol">Sol<span class="arrow"></span></th>
+          <th data-sort="cat0" data-col="total">Total<span class="arrow"></span></th>
+        </tr></thead>
+        <tbody id="cat0-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Viz -->
+  <div class="sub-content" id="cat0-viz">
+    <div class="viz-wrap">
+      <h3>Fédéral B 7 ans — Ecarts de performance (Total)</h3>
+      <p class="viz-hint">Chaque point = une gymnaste positionnée selon son score. La distance reflete l'ecart reel. Cliquez un club dans la legende pour filtrer.</p>
+      <div id="cat0-timeline" style="position:relative;height:50px;margin:40px 48px 0;"></div>
+      <div id="cat0-axis" class="tl-axis" style="margin-top:6px"></div>
+      <div style="height:28px"></div>
+      <div class="viz-legend" id="cat0-legend"></div>
+    </div>
+    <div class="viz-wrap">
+      <h3>Par agrès</h3>
+      <div class="swim-lane"><span class="swim-lane-label">Saut</span><div class="swim-lane-track" id="cat0-lane-Saut"></div></div><div class="swim-lane"><span class="swim-lane-label">Barres</span><div class="swim-lane-track" id="cat0-lane-Barres asymétriques"></div></div><div class="swim-lane"><span class="swim-lane-label">Poutre</span><div class="swim-lane-track" id="cat0-lane-Poutre"></div></div><div class="swim-lane"><span class="swim-lane-label">Sol</span><div class="swim-lane-track" id="cat0-lane-Sol"></div></div>
+      <div id="cat0-lanes-axis" class="tl-axis" style="margin-top:6px"></div>
+      <div style="height:28px"></div>
+    </div>
+    <div class="viz-wrap">
+      <h3>Plus grands ecarts entre gymnastes consecutives</h3>
+      <div class="table-wrap"><table><thead><tr><th>Entre</th><th>Au-dessus</th><th>Score</th><th>En-dessous</th><th>Score</th><th>Ecart</th><th style="min-width:100px">Visu.</th></tr></thead><tbody id="cat0-gaps"></tbody></table></div>
+    </div>
+  </div>
+
+  <!-- Team pivot -->
+  <div class="sub-content" id="cat0-team">
+    <div class="viz-wrap">
+      <h3>Classement par equipe</h3>
+      <p class="viz-hint">Cliquez sur une equipe pour voir le detail de ses gymnastes.</p>
+      <div class="table-wrap">
+        <table><thead><tr>
+          <th>Pos.</th><th>Equipe</th><th>Gym.</th><th>Total Equipe</th><th>Moy. Ind.</th><th>Meilleure</th><th>Ecart</th>
+        </tr></thead><tbody id="cat0-team-body"></tbody></table>
+      </div>
+    </div>
+    <div class="viz-wrap">
+      <h3>Etendue des scores par equipe</h3>
+      <div id="cat0-team-viz"></div>
+    </div>
+  </div>
+
+  <!-- Club pivot -->
+  <div class="sub-content" id="cat0-club">
+    <div class="viz-wrap">
+      <h3>Moyenne par club</h3>
+      <div class="table-wrap">
+        <table><thead><tr>
+          <th>Club</th><th>Gym.</th><th>Moy. Total</th><th>Meilleur</th>
+          <th>Moy. Saut</th><th>Moy. Barres</th><th>Moy. Poutre</th><th>Moy. Sol</th>
+        </tr></thead><tbody id="cat0-club-body"></tbody></table>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="cat-content" id="cat1">
+
+  <div class="stats" id="cat1-stats"></div>
+
+  <div class="sub-tabs">
+    <button class="sub-tab active" data-sub="cat1-ind">Classement Individuel</button>
+    <button class="sub-tab" data-sub="cat1-viz">Visualisation Ecarts</button>
+    <button class="sub-tab" data-sub="cat1-team">Pivot par Equipe</button>
+    <button class="sub-tab" data-sub="cat1-club">Pivot par Club</button>
+  </div>
+
+  <!-- Individual -->
+  <div class="sub-content active" id="cat1-ind">
+    <div class="controls">
+      <label>Recherche :</label>
+      <input type="text" data-search="cat1" placeholder="Nom, prénom, club...">
+      <label>Club :</label>
+      <select data-filter-club="cat1"><option value="">Tous</option><option value="AMICALE DE VILLENEUVE LA GARENNE - COURS MUNICIPAL DE GYMNASTIQUE DE VILLENEUVE">AMICALE DE VILLENEUVE LA GARENNE - COURS MUNICIPAL DE GYMNASTIQUE DE VILLENEUVE</option><option value="CLUB OLYMPIQUE MULTISPORTS BAGNEUX">CLUB OLYMPIQUE MULTISPORTS BAGNEUX</option><option value="ENTENTE SPORTIVE DE NANTERRE">ENTENTE SPORTIVE DE NANTERRE</option><option value="ETOILE GYMNIQUE DE ROBINSON">ETOILE GYMNIQUE DE ROBINSON</option><option value="LOISIRS ET CULTURE DES JEUNES - VAUCRESSON">LOISIRS ET CULTURE DES JEUNES - VAUCRESSON</option><option value="OLYMPIC GARENNOIS GYMNASTIQUE">OLYMPIC GARENNOIS GYMNASTIQUE</option><option value="RUEIL ATHLETIC CLUB GYM. ART.">RUEIL ATHLETIC CLUB GYM. ART.</option><option value="TOURISTES DE SURESNES">TOURISTES DE SURESNES</option></select>
+      <button class="reset-btn" data-reset="cat1">Reset</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th data-sort="cat1" data-col="rank">Pos.<span class="arrow"></span></th>
+          <th data-sort="cat1" data-col="lastname">Nom<span class="arrow"></span></th>
+          <th data-sort="cat1" data-col="firstname">Prénom<span class="arrow"></span></th>
+          <th data-sort="cat1" data-col="club">Club<span class="arrow"></span></th>
+          <th data-sort="cat1" data-col="Saut">Saut<span class="arrow"></span></th><th data-sort="cat1" data-col="Barres asymétriques">Barres<span class="arrow"></span></th><th data-sort="cat1" data-col="Poutre">Poutre<span class="arrow"></span></th><th data-sort="cat1" data-col="Sol">Sol<span class="arrow"></span></th>
+          <th data-sort="cat1" data-col="total">Total<span class="arrow"></span></th>
+        </tr></thead>
+        <tbody id="cat1-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Viz -->
+  <div class="sub-content" id="cat1-viz">
+    <div class="viz-wrap">
+      <h3>Fédéral B 8-10 ans — Ecarts de performance (Total)</h3>
+      <p class="viz-hint">Chaque point = une gymnaste positionnée selon son score. La distance reflete l'ecart reel. Cliquez un club dans la legende pour filtrer.</p>
+      <div id="cat1-timeline" style="position:relative;height:50px;margin:40px 48px 0;"></div>
+      <div id="cat1-axis" class="tl-axis" style="margin-top:6px"></div>
+      <div style="height:28px"></div>
+      <div class="viz-legend" id="cat1-legend"></div>
+    </div>
+    <div class="viz-wrap">
+      <h3>Par agrès</h3>
+      <div class="swim-lane"><span class="swim-lane-label">Saut</span><div class="swim-lane-track" id="cat1-lane-Saut"></div></div><div class="swim-lane"><span class="swim-lane-label">Barres</span><div class="swim-lane-track" id="cat1-lane-Barres asymétriques"></div></div><div class="swim-lane"><span class="swim-lane-label">Poutre</span><div class="swim-lane-track" id="cat1-lane-Poutre"></div></div><div class="swim-lane"><span class="swim-lane-label">Sol</span><div class="swim-lane-track" id="cat1-lane-Sol"></div></div>
+      <div id="cat1-lanes-axis" class="tl-axis" style="margin-top:6px"></div>
+      <div style="height:28px"></div>
+    </div>
+    <div class="viz-wrap">
+      <h3>Plus grands ecarts entre gymnastes consecutives</h3>
+      <div class="table-wrap"><table><thead><tr><th>Entre</th><th>Au-dessus</th><th>Score</th><th>En-dessous</th><th>Score</th><th>Ecart</th><th style="min-width:100px">Visu.</th></tr></thead><tbody id="cat1-gaps"></tbody></table></div>
+    </div>
+  </div>
+
+  <!-- Team pivot -->
+  <div class="sub-content" id="cat1-team">
+    <div class="viz-wrap">
+      <h3>Classement par equipe</h3>
+      <p class="viz-hint">Cliquez sur une equipe pour voir le detail de ses gymnastes.</p>
+      <div class="table-wrap">
+        <table><thead><tr>
+          <th>Pos.</th><th>Equipe</th><th>Gym.</th><th>Total Equipe</th><th>Moy. Ind.</th><th>Meilleure</th><th>Ecart</th>
+        </tr></thead><tbody id="cat1-team-body"></tbody></table>
+      </div>
+    </div>
+    <div class="viz-wrap">
+      <h3>Etendue des scores par equipe</h3>
+      <div id="cat1-team-viz"></div>
+    </div>
+  </div>
+
+  <!-- Club pivot -->
+  <div class="sub-content" id="cat1-club">
+    <div class="viz-wrap">
+      <h3>Moyenne par club</h3>
+      <div class="table-wrap">
+        <table><thead><tr>
+          <th>Club</th><th>Gym.</th><th>Moy. Total</th><th>Meilleur</th>
+          <th>Moy. Saut</th><th>Moy. Barres</th><th>Moy. Poutre</th><th>Moy. Sol</th>
+        </tr></thead><tbody id="cat1-club-body"></tbody></table>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="cat-content" id="cat2">
+
+  <div class="stats" id="cat2-stats"></div>
+
+  <div class="sub-tabs">
+    <button class="sub-tab active" data-sub="cat2-ind">Classement Individuel</button>
+    <button class="sub-tab" data-sub="cat2-viz">Visualisation Ecarts</button>
+    <button class="sub-tab" data-sub="cat2-team">Pivot par Equipe</button>
+    <button class="sub-tab" data-sub="cat2-club">Pivot par Club</button>
+  </div>
+
+  <!-- Individual -->
+  <div class="sub-content active" id="cat2-ind">
+    <div class="controls">
+      <label>Recherche :</label>
+      <input type="text" data-search="cat2" placeholder="Nom, prénom, club...">
+      <label>Club :</label>
+      <select data-filter-club="cat2"><option value="">Tous</option><option value="CLAMART GYM. 92">CLAMART GYM. 92</option><option value="ETOILE GYMNIQUE DE ROBINSON">ETOILE GYMNIQUE DE ROBINSON</option><option value="OLYMPIC GARENNOIS GYMNASTIQUE">OLYMPIC GARENNOIS GYMNASTIQUE</option><option value="SOCIETE MUNICIPALE PUTEAUX">SOCIETE MUNICIPALE PUTEAUX</option></select>
+      <button class="reset-btn" data-reset="cat2">Reset</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th data-sort="cat2" data-col="rank">Pos.<span class="arrow"></span></th>
+          <th data-sort="cat2" data-col="lastname">Nom<span class="arrow"></span></th>
+          <th data-sort="cat2" data-col="firstname">Prénom<span class="arrow"></span></th>
+          <th data-sort="cat2" data-col="club">Club<span class="arrow"></span></th>
+          <th data-sort="cat2" data-col="Saut">Saut<span class="arrow"></span></th><th data-sort="cat2" data-col="Barres asymétriques">Barres<span class="arrow"></span></th><th data-sort="cat2" data-col="Poutre">Poutre<span class="arrow"></span></th><th data-sort="cat2" data-col="Sol">Sol<span class="arrow"></span></th>
+          <th data-sort="cat2" data-col="total">Total<span class="arrow"></span></th>
+        </tr></thead>
+        <tbody id="cat2-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Viz -->
+  <div class="sub-content" id="cat2-viz">
+    <div class="viz-wrap">
+      <h3>Federale B 7-8 ans GAF — Ecarts de performance (Total)</h3>
+      <p class="viz-hint">Chaque point = une gymnaste positionnée selon son score. La distance reflete l'ecart reel. Cliquez un club dans la legende pour filtrer.</p>
+      <div id="cat2-timeline" style="position:relative;height:50px;margin:40px 48px 0;"></div>
+      <div id="cat2-axis" class="tl-axis" style="margin-top:6px"></div>
+      <div style="height:28px"></div>
+      <div class="viz-legend" id="cat2-legend"></div>
+    </div>
+    <div class="viz-wrap">
+      <h3>Par agrès</h3>
+      <div class="swim-lane"><span class="swim-lane-label">Saut</span><div class="swim-lane-track" id="cat2-lane-Saut"></div></div><div class="swim-lane"><span class="swim-lane-label">Barres</span><div class="swim-lane-track" id="cat2-lane-Barres asymétriques"></div></div><div class="swim-lane"><span class="swim-lane-label">Poutre</span><div class="swim-lane-track" id="cat2-lane-Poutre"></div></div><div class="swim-lane"><span class="swim-lane-label">Sol</span><div class="swim-lane-track" id="cat2-lane-Sol"></div></div>
+      <div id="cat2-lanes-axis" class="tl-axis" style="margin-top:6px"></div>
+      <div style="height:28px"></div>
+    </div>
+    <div class="viz-wrap">
+      <h3>Plus grands ecarts entre gymnastes consecutives</h3>
+      <div class="table-wrap"><table><thead><tr><th>Entre</th><th>Au-dessus</th><th>Score</th><th>En-dessous</th><th>Score</th><th>Ecart</th><th style="min-width:100px">Visu.</th></tr></thead><tbody id="cat2-gaps"></tbody></table></div>
+    </div>
+  </div>
+
+  <!-- Team pivot -->
+  <div class="sub-content" id="cat2-team">
+    <div class="viz-wrap">
+      <h3>Classement par equipe</h3>
+      <p class="viz-hint">Cliquez sur une equipe pour voir le detail de ses gymnastes.</p>
+      <div class="table-wrap">
+        <table><thead><tr>
+          <th>Pos.</th><th>Equipe</th><th>Gym.</th><th>Total Equipe</th><th>Moy. Ind.</th><th>Meilleure</th><th>Ecart</th>
+        </tr></thead><tbody id="cat2-team-body"></tbody></table>
+      </div>
+    </div>
+    <div class="viz-wrap">
+      <h3>Etendue des scores par equipe</h3>
+      <div id="cat2-team-viz"></div>
+    </div>
+  </div>
+
+  <!-- Club pivot -->
+  <div class="sub-content" id="cat2-club">
+    <div class="viz-wrap">
+      <h3>Moyenne par club</h3>
+      <div class="table-wrap">
+        <table><thead><tr>
+          <th>Club</th><th>Gym.</th><th>Moy. Total</th><th>Meilleur</th>
+          <th>Moy. Saut</th><th>Moy. Barres</th><th>Moy. Poutre</th><th>Moy. Sol</th>
+        </tr></thead><tbody id="cat2-club-body"></tbody></table>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="cat-content" id="cat3">
+
+  <div class="stats" id="cat3-stats"></div>
+
+  <div class="sub-tabs">
+    <button class="sub-tab active" data-sub="cat3-ind">Classement Individuel</button>
+    <button class="sub-tab" data-sub="cat3-viz">Visualisation Ecarts</button>
+    <button class="sub-tab" data-sub="cat3-team">Pivot par Equipe</button>
+    <button class="sub-tab" data-sub="cat3-club">Pivot par Club</button>
+  </div>
+
+  <!-- Individual -->
+  <div class="sub-content active" id="cat3-ind">
+    <div class="controls">
+      <label>Recherche :</label>
+      <input type="text" data-search="cat3" placeholder="Nom, prénom, club...">
+      <label>Club :</label>
+      <select data-filter-club="cat3"><option value="">Tous</option><option value="ASSOCIATION DE LOISIRS CULTURELLE ET EDUCATIVE ANTONY">ASSOCIATION DE LOISIRS CULTURELLE ET EDUCATIVE ANTONY</option><option value="CLUB OLYMPIQUE MULTISPORTS BAGNEUX">CLUB OLYMPIQUE MULTISPORTS BAGNEUX</option><option value="ENTENTE SPORTIVE DE NANTERRE">ENTENTE SPORTIVE DE NANTERRE</option><option value="ETOILE GYMNIQUE DE ROBINSON">ETOILE GYMNIQUE DE ROBINSON</option><option value="JEUNE SEVRIENNE">JEUNE SEVRIENNE</option><option value="L'ELAN GYMNIQUE DE COURBEVOIE">L'ELAN GYMNIQUE DE COURBEVOIE</option><option value="LA VAILLANTE CLICHY">LA VAILLANTE CLICHY</option><option value="OLYMPIC GARENNOIS GYMNASTIQUE">OLYMPIC GARENNOIS GYMNASTIQUE</option><option value="RUEIL ATHLETIC CLUB GYM. ART.">RUEIL ATHLETIC CLUB GYM. ART.</option><option value="TOURISTES DE SURESNES">TOURISTES DE SURESNES</option></select>
+      <button class="reset-btn" data-reset="cat3">Reset</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th data-sort="cat3" data-col="rank">Pos.<span class="arrow"></span></th>
+          <th data-sort="cat3" data-col="lastname">Nom<span class="arrow"></span></th>
+          <th data-sort="cat3" data-col="firstname">Prénom<span class="arrow"></span></th>
+          <th data-sort="cat3" data-col="club">Club<span class="arrow"></span></th>
+          <th data-sort="cat3" data-col="Saut">Saut<span class="arrow"></span></th><th data-sort="cat3" data-col="Barres asymétriques">Barres<span class="arrow"></span></th><th data-sort="cat3" data-col="Poutre">Poutre<span class="arrow"></span></th><th data-sort="cat3" data-col="Sol">Sol<span class="arrow"></span></th>
+          <th data-sort="cat3" data-col="total">Total<span class="arrow"></span></th>
+        </tr></thead>
+        <tbody id="cat3-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Viz -->
+  <div class="sub-content" id="cat3-viz">
+    <div class="viz-wrap">
+      <h3>Federale B 7-9 ans GAF — Ecarts de performance (Total)</h3>
+      <p class="viz-hint">Chaque point = une gymnaste positionnée selon son score. La distance reflete l'ecart reel. Cliquez un club dans la legende pour filtrer.</p>
+      <div id="cat3-timeline" style="position:relative;height:50px;margin:40px 48px 0;"></div>
+      <div id="cat3-axis" class="tl-axis" style="margin-top:6px"></div>
+      <div style="height:28px"></div>
+      <div class="viz-legend" id="cat3-legend"></div>
+    </div>
+    <div class="viz-wrap">
+      <h3>Par agrès</h3>
+      <div class="swim-lane"><span class="swim-lane-label">Saut</span><div class="swim-lane-track" id="cat3-lane-Saut"></div></div><div class="swim-lane"><span class="swim-lane-label">Barres</span><div class="swim-lane-track" id="cat3-lane-Barres asymétriques"></div></div><div class="swim-lane"><span class="swim-lane-label">Poutre</span><div class="swim-lane-track" id="cat3-lane-Poutre"></div></div><div class="swim-lane"><span class="swim-lane-label">Sol</span><div class="swim-lane-track" id="cat3-lane-Sol"></div></div>
+      <div id="cat3-lanes-axis" class="tl-axis" style="margin-top:6px"></div>
+      <div style="height:28px"></div>
+    </div>
+    <div class="viz-wrap">
+      <h3>Plus grands ecarts entre gymnastes consecutives</h3>
+      <div class="table-wrap"><table><thead><tr><th>Entre</th><th>Au-dessus</th><th>Score</th><th>En-dessous</th><th>Score</th><th>Ecart</th><th style="min-width:100px">Visu.</th></tr></thead><tbody id="cat3-gaps"></tbody></table></div>
+    </div>
+  </div>
+
+  <!-- Team pivot -->
+  <div class="sub-content" id="cat3-team">
+    <div class="viz-wrap">
+      <h3>Classement par equipe</h3>
+      <p class="viz-hint">Cliquez sur une equipe pour voir le detail de ses gymnastes.</p>
+      <div class="table-wrap">
+        <table><thead><tr>
+          <th>Pos.</th><th>Equipe</th><th>Gym.</th><th>Total Equipe</th><th>Moy. Ind.</th><th>Meilleure</th><th>Ecart</th>
+        </tr></thead><tbody id="cat3-team-body"></tbody></table>
+      </div>
+    </div>
+    <div class="viz-wrap">
+      <h3>Etendue des scores par equipe</h3>
+      <div id="cat3-team-viz"></div>
+    </div>
+  </div>
+
+  <!-- Club pivot -->
+  <div class="sub-content" id="cat3-club">
+    <div class="viz-wrap">
+      <h3>Moyenne par club</h3>
+      <div class="table-wrap">
+        <table><thead><tr>
+          <th>Club</th><th>Gym.</th><th>Moy. Total</th><th>Meilleur</th>
+          <th>Moy. Saut</th><th>Moy. Barres</th><th>Moy. Poutre</th><th>Moy. Sol</th>
+        </tr></thead><tbody id="cat3-club-body"></tbody></table>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="cat-content" id="cat4">
+
+  <div class="stats" id="cat4-stats"></div>
+
+  <div class="sub-tabs">
+    <button class="sub-tab active" data-sub="cat4-ind">Classement Individuel</button>
+    <button class="sub-tab" data-sub="cat4-viz">Visualisation Ecarts</button>
+    <button class="sub-tab" data-sub="cat4-team">Pivot par Equipe</button>
+    <button class="sub-tab" data-sub="cat4-club">Pivot par Club</button>
+  </div>
+
+  <!-- Individual -->
+  <div class="sub-content active" id="cat4-ind">
+    <div class="controls">
+      <label>Recherche :</label>
+      <input type="text" data-search="cat4" placeholder="Nom, prénom, club...">
+      <label>Club :</label>
+      <select data-filter-club="cat4"><option value="">Tous</option><option value="AMICALE DE VILLENEUVE LA GARENNE - COURS MUNICIPAL DE GYMNASTIQUE DE VILLENEUVE">AMICALE DE VILLENEUVE LA GARENNE - COURS MUNICIPAL DE GYMNASTIQUE DE VILLENEUVE</option><option value="BOIS COLOMBES SPORTS">BOIS COLOMBES SPORTS</option><option value="CLUB OLYMPIQUE MULTISPORTS BAGNEUX">CLUB OLYMPIQUE MULTISPORTS BAGNEUX</option><option value="ETOILE GYMNIQUE DE ROBINSON">ETOILE GYMNIQUE DE ROBINSON</option><option value="LEVALLOIS SPORTING CLUB - SECTION GYMNASTIQUE ARTISTIQUE">LEVALLOIS SPORTING CLUB - SECTION GYMNASTIQUE ARTISTIQUE</option><option value="SOCIETE MUNICIPALE PUTEAUX">SOCIETE MUNICIPALE PUTEAUX</option><option value="STADE MULTISPORTS DE MONTROUGE - SECTION GYMNASTIQUE ARTISTIQUE">STADE MULTISPORTS DE MONTROUGE - SECTION GYMNASTIQUE ARTISTIQUE</option></select>
+      <button class="reset-btn" data-reset="cat4">Reset</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th data-sort="cat4" data-col="rank">Pos.<span class="arrow"></span></th>
+          <th data-sort="cat4" data-col="lastname">Nom<span class="arrow"></span></th>
+          <th data-sort="cat4" data-col="firstname">Prénom<span class="arrow"></span></th>
+          <th data-sort="cat4" data-col="club">Club<span class="arrow"></span></th>
+          <th data-sort="cat4" data-col="Saut">Saut<span class="arrow"></span></th><th data-sort="cat4" data-col="Barres asymétriques">Barres<span class="arrow"></span></th><th data-sort="cat4" data-col="Poutre">Poutre<span class="arrow"></span></th><th data-sort="cat4" data-col="Sol">Sol<span class="arrow"></span></th>
+          <th data-sort="cat4" data-col="total">Total<span class="arrow"></span></th>
+        </tr></thead>
+        <tbody id="cat4-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Viz -->
+  <div class="sub-content" id="cat4-viz">
+    <div class="viz-wrap">
+      <h3>Trophée ID 10-13 ans — Ecarts de performance (Total)</h3>
+      <p class="viz-hint">Chaque point = une gymnaste positionnée selon son score. La distance reflete l'ecart reel. Cliquez un club dans la legende pour filtrer.</p>
+      <div id="cat4-timeline" style="position:relative;height:50px;margin:40px 48px 0;"></div>
+      <div id="cat4-axis" class="tl-axis" style="margin-top:6px"></div>
+      <div style="height:28px"></div>
+      <div class="viz-legend" id="cat4-legend"></div>
+    </div>
+    <div class="viz-wrap">
+      <h3>Par agrès</h3>
+      <div class="swim-lane"><span class="swim-lane-label">Saut</span><div class="swim-lane-track" id="cat4-lane-Saut"></div></div><div class="swim-lane"><span class="swim-lane-label">Barres</span><div class="swim-lane-track" id="cat4-lane-Barres asymétriques"></div></div><div class="swim-lane"><span class="swim-lane-label">Poutre</span><div class="swim-lane-track" id="cat4-lane-Poutre"></div></div><div class="swim-lane"><span class="swim-lane-label">Sol</span><div class="swim-lane-track" id="cat4-lane-Sol"></div></div>
+      <div id="cat4-lanes-axis" class="tl-axis" style="margin-top:6px"></div>
+      <div style="height:28px"></div>
+    </div>
+    <div class="viz-wrap">
+      <h3>Plus grands ecarts entre gymnastes consecutives</h3>
+      <div class="table-wrap"><table><thead><tr><th>Entre</th><th>Au-dessus</th><th>Score</th><th>En-dessous</th><th>Score</th><th>Ecart</th><th style="min-width:100px">Visu.</th></tr></thead><tbody id="cat4-gaps"></tbody></table></div>
+    </div>
+  </div>
+
+  <!-- Team pivot -->
+  <div class="sub-content" id="cat4-team">
+    <div class="viz-wrap">
+      <h3>Classement par equipe</h3>
+      <p class="viz-hint">Cliquez sur une equipe pour voir le detail de ses gymnastes.</p>
+      <div class="table-wrap">
+        <table><thead><tr>
+          <th>Pos.</th><th>Equipe</th><th>Gym.</th><th>Total Equipe</th><th>Moy. Ind.</th><th>Meilleure</th><th>Ecart</th>
+        </tr></thead><tbody id="cat4-team-body"></tbody></table>
+      </div>
+    </div>
+    <div class="viz-wrap">
+      <h3>Etendue des scores par equipe</h3>
+      <div id="cat4-team-viz"></div>
+    </div>
+  </div>
+
+  <!-- Club pivot -->
+  <div class="sub-content" id="cat4-club">
+    <div class="viz-wrap">
+      <h3>Moyenne par club</h3>
+      <div class="table-wrap">
+        <table><thead><tr>
+          <th>Club</th><th>Gym.</th><th>Moy. Total</th><th>Meilleur</th>
+          <th>Moy. Saut</th><th>Moy. Barres</th><th>Moy. Poutre</th><th>Moy. Sol</th>
+        </tr></thead><tbody id="cat4-club-body"></tbody></table>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="cat-content" id="cat5">
+
+  <div class="stats" id="cat5-stats"></div>
+
+  <div class="sub-tabs">
+    <button class="sub-tab active" data-sub="cat5-ind">Classement Individuel</button>
+    <button class="sub-tab" data-sub="cat5-viz">Visualisation Ecarts</button>
+    <button class="sub-tab" data-sub="cat5-team">Pivot par Equipe</button>
+    <button class="sub-tab" data-sub="cat5-club">Pivot par Club</button>
+  </div>
+
+  <!-- Individual -->
+  <div class="sub-content active" id="cat5-ind">
+    <div class="controls">
+      <label>Recherche :</label>
+      <input type="text" data-search="cat5" placeholder="Nom, prénom, club...">
+      <label>Club :</label>
+      <select data-filter-club="cat5"><option value="">Tous</option><option value="BOIS COLOMBES SPORTS">BOIS COLOMBES SPORTS</option><option value="ETOILE GYMNIQUE DE ROBINSON">ETOILE GYMNIQUE DE ROBINSON</option><option value="L'ELAN GYMNIQUE DE COURBEVOIE">L'ELAN GYMNIQUE DE COURBEVOIE</option><option value="LEVALLOIS SPORTING CLUB - SECTION GYMNASTIQUE ARTISTIQUE">LEVALLOIS SPORTING CLUB - SECTION GYMNASTIQUE ARTISTIQUE</option><option value="LOISIRS ET CULTURE DES JEUNES - VAUCRESSON">LOISIRS ET CULTURE DES JEUNES - VAUCRESSON</option><option value="OLYMPIC GARENNOIS GYMNASTIQUE">OLYMPIC GARENNOIS GYMNASTIQUE</option><option value="RUEIL ATHLETIC CLUB GYM. ART.">RUEIL ATHLETIC CLUB GYM. ART.</option><option value="TOURISTES DE SURESNES">TOURISTES DE SURESNES</option><option value="UNION ATHLETIQUE ET SPORTIVE SAINT CLOUD">UNION ATHLETIQUE ET SPORTIVE SAINT CLOUD</option></select>
+      <button class="reset-btn" data-reset="cat5">Reset</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th data-sort="cat5" data-col="rank">Pos.<span class="arrow"></span></th>
+          <th data-sort="cat5" data-col="lastname">Nom<span class="arrow"></span></th>
+          <th data-sort="cat5" data-col="firstname">Prénom<span class="arrow"></span></th>
+          <th data-sort="cat5" data-col="club">Club<span class="arrow"></span></th>
+          <th data-sort="cat5" data-col="Saut">Saut<span class="arrow"></span></th><th data-sort="cat5" data-col="Barres asymétriques">Barres<span class="arrow"></span></th><th data-sort="cat5" data-col="Poutre">Poutre<span class="arrow"></span></th><th data-sort="cat5" data-col="Sol">Sol<span class="arrow"></span></th>
+          <th data-sort="cat5" data-col="total">Total<span class="arrow"></span></th>
+        </tr></thead>
+        <tbody id="cat5-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Viz -->
+  <div class="sub-content" id="cat5-viz">
+    <div class="viz-wrap">
+      <h3>Trophée ID 9-11 ans — Ecarts de performance (Total)</h3>
+      <p class="viz-hint">Chaque point = une gymnaste positionnée selon son score. La distance reflete l'ecart reel. Cliquez un club dans la legende pour filtrer.</p>
+      <div id="cat5-timeline" style="position:relative;height:50px;margin:40px 48px 0;"></div>
+      <div id="cat5-axis" class="tl-axis" style="margin-top:6px"></div>
+      <div style="height:28px"></div>
+      <div class="viz-legend" id="cat5-legend"></div>
+    </div>
+    <div class="viz-wrap">
+      <h3>Par agrès</h3>
+      <div class="swim-lane"><span class="swim-lane-label">Saut</span><div class="swim-lane-track" id="cat5-lane-Saut"></div></div><div class="swim-lane"><span class="swim-lane-label">Barres</span><div class="swim-lane-track" id="cat5-lane-Barres asymétriques"></div></div><div class="swim-lane"><span class="swim-lane-label">Poutre</span><div class="swim-lane-track" id="cat5-lane-Poutre"></div></div><div class="swim-lane"><span class="swim-lane-label">Sol</span><div class="swim-lane-track" id="cat5-lane-Sol"></div></div>
+      <div id="cat5-lanes-axis" class="tl-axis" style="margin-top:6px"></div>
+      <div style="height:28px"></div>
+    </div>
+    <div class="viz-wrap">
+      <h3>Plus grands ecarts entre gymnastes consecutives</h3>
+      <div class="table-wrap"><table><thead><tr><th>Entre</th><th>Au-dessus</th><th>Score</th><th>En-dessous</th><th>Score</th><th>Ecart</th><th style="min-width:100px">Visu.</th></tr></thead><tbody id="cat5-gaps"></tbody></table></div>
+    </div>
+  </div>
+
+  <!-- Team pivot -->
+  <div class="sub-content" id="cat5-team">
+    <div class="viz-wrap">
+      <h3>Classement par equipe</h3>
+      <p class="viz-hint">Cliquez sur une equipe pour voir le detail de ses gymnastes.</p>
+      <div class="table-wrap">
+        <table><thead><tr>
+          <th>Pos.</th><th>Equipe</th><th>Gym.</th><th>Total Equipe</th><th>Moy. Ind.</th><th>Meilleure</th><th>Ecart</th>
+        </tr></thead><tbody id="cat5-team-body"></tbody></table>
+      </div>
+    </div>
+    <div class="viz-wrap">
+      <h3>Etendue des scores par equipe</h3>
+      <div id="cat5-team-viz"></div>
+    </div>
+  </div>
+
+  <!-- Club pivot -->
+  <div class="sub-content" id="cat5-club">
+    <div class="viz-wrap">
+      <h3>Moyenne par club</h3>
+      <div class="table-wrap">
+        <table><thead><tr>
+          <th>Club</th><th>Gym.</th><th>Moy. Total</th><th>Meilleur</th>
+          <th>Moy. Saut</th><th>Moy. Barres</th><th>Moy. Poutre</th><th>Moy. Sol</th>
+        </tr></thead><tbody id="cat5-club-body"></tbody></table>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="tl-tooltip" id="tooltip"></div>
+
+<script>
+const CATEGORIES = [{"code":"D0921076.56236.D1","label":"Fédéral B 7 ans","entityType":"EQU","apparatus":["Saut","Barres asymétriques","Poutre","Sol"],"gymnasts":[{"lastname":"KOUDOU","firstname":"Shana","club":"SOCIETE MUNICIPALE PUTEAUX","city":"PUTEAUX","team":"Equipe 1","total":36.551,"scores":{"Poutre":9.9,"Sol":10.667,"Saut":6.05,"Barres asymétriques":9.934}},{"lastname":"HAESIG RODET","firstname":"Manon","club":"ASSOCIATION DE LOISIRS CULTURELLE ET EDUCATIVE ANTONY","city":"ANTONY","team":"Equipe 1","total":36.051,"scores":{"Saut":5.85,"Barres asymétriques":9.834,"Poutre":10.1,"Sol":10.267}},{"lastname":"CARADEC","firstname":"Juliette","club":"SOCIETE MUNICIPALE PUTEAUX","city":"PUTEAUX","team":"Equipe 1","total":36.034,"scores":{"Poutre":10.5,"Sol":9.734,"Saut":5.8,"Barres asymétriques":10}},{"lastname":"TENEBA-GIBLIN","firstname":"Elya","club":"ASSOCIATION DE LOISIRS CULTURELLE ET EDUCATIVE ANTONY","city":"ANTONY","team":"Equipe 1","total":35.934,"scores":{"Saut":6.1,"Barres asymétriques":9.467,"Poutre":10.2,"Sol":10.167}},{"lastname":"FORGARD","firstname":"Tessa","club":"ASSOCIATION DE LOISIRS CULTURELLE ET EDUCATIVE ANTONY","city":"ANTONY","team":"Equipe 1","total":35.317,"scores":{"Saut":6.1,"Barres asymétriques":9.6,"Poutre":9.65,"Sol":9.967}},{"lastname":"COSTE","firstname":"Manon","club":"CLAMART GYM. 92","city":"CLAMART","team":"Equipe 1","total":34.534,"scores":{"Barres asymétriques":8.567,"Poutre":9.85,"Sol":10.167,"Saut":5.95}},{"lastname":"GESLIN BOUTHRY","firstname":"Sienna","club":"TOURISTES DE SURESNES","city":"SURESNES","team":"Equipe 1","total":34.467,"scores":{"Sol":9,"Saut":5.25,"Barres asymétriques":10.367,"Poutre":9.85}},{"lastname":"FRITHMANN","firstname":"Mia","club":"SOCIETE MUNICIPALE PUTEAUX","city":"PUTEAUX","team":"Equipe 1","total":34.3,"scores":{"Poutre":9.35,"Sol":9.5,"Saut":5.25,"Barres asymétriques":10.2}},{"lastname":"MERIL","firstname":"Noelly","club":"ASSOCIATION DE LOISIRS CULTURELLE ET EDUCATIVE ANTONY","city":"ANTONY","team":"Equipe 2","total":34.184,"scores":{"Saut":5.75,"Barres asymétriques":9.534,"Poutre":9.2,"Sol":9.7}},{"lastname":"NYAME","firstname":"Evy","club":"CLAMART GYM. 92","city":"CLAMART","team":"Equipe 1","total":34.067,"scores":{"Barres asymétriques":9.367,"Poutre":9.65,"Sol":9.5,"Saut":5.55}},{"lastname":"ALBUCHER BARBOSA","firstname":"Mélissa","club":"TOURISTES DE SURESNES","city":"SURESNES","team":"Equipe 1","total":33.901,"scores":{"Sol":10.134,"Saut":5.6,"Barres asymétriques":7.867,"Poutre":10.3}},{"lastname":"STANSAL","firstname":"Zoey","club":"SOCIETE MUNICIPALE PUTEAUX","city":"PUTEAUX","team":"Equipe 1","total":33.768,"scores":{"Poutre":8.75,"Sol":9.834,"Saut":5.25,"Barres asymétriques":9.934}},{"lastname":"SANTINI","firstname":"Liv","club":"ASSOCIATION DE LOISIRS CULTURELLE ET EDUCATIVE ANTONY","city":"ANTONY","team":"Equipe 1","total":33.667,"scores":{"Saut":5.95,"Barres asymétriques":9.967,"Poutre":7.75,"Sol":10}},{"lastname":"DESMOINEAUX","firstname":"Victoria","club":"SOCIETE MUNICIPALE PUTEAUX","city":"PUTEAUX","team":"Equipe 1","total":33.551,"scores":{"Poutre":8.8,"Sol":9.967,"Saut":5.85,"Barres asymétriques":8.934}},{"lastname":"HANNA","firstname":"Kristen","club":"ASSOCIATION DE LOISIRS CULTURELLE ET EDUCATIVE ANTONY","city":"ANTONY","team":"Equipe 2","total":32.4,"scores":{"Saut":5.55,"Barres asymétriques":9.1,"Poutre":7.55,"Sol":10.2}},{"lastname":"DE FROISSARD","firstname":"Mahaut","club":"TOURISTES DE SURESNES","city":"SURESNES","team":"Equipe 1","total":32.234,"scores":{"Sol":10.234,"Saut":5.3,"Barres asymétriques":8.2,"Poutre":8.5}},{"lastname":"VEDRINE","firstname":"Louison","club":"CLAMART GYM. 92","city":"CLAMART","team":"Equipe 1","total":31.867,"scores":{"Barres asymétriques":9.167,"Poutre":7.5,"Sol":9.6,"Saut":5.6}},{"lastname":"COULLON","firstname":"Camille","club":"TOURISTES DE SURESNES","city":"SURESNES","team":"Equipe 1","total":31.017,"scores":{"Sol":6.567,"Saut":6.15,"Barres asymétriques":8.3,"Poutre":10}},{"lastname":"DAVID","firstname":"Andrea","club":"ASSOCIATION DE LOISIRS CULTURELLE ET EDUCATIVE ANTONY","city":"ANTONY","team":"Equipe 2","total":30.817,"scores":{"Saut":5.2,"Barres asymétriques":9.567,"Poutre":6.15,"Sol":9.9}},{"lastname":"CEREYON","firstname":"Agathe","club":"CLAMART GYM. 92","city":"CLAMART","team":"Equipe 1","total":30.751,"scores":{"Barres asymétriques":9.234,"Poutre":7.2,"Sol":9.167,"Saut":5.15}},{"lastname":"NIKOLAEV","firstname":"Clara","club":"ASSOCIATION DE LOISIRS CULTURELLE ET EDUCATIVE ANTONY","city":"ANTONY","team":"Equipe 2","total":30.001,"scores":{"Saut":5.35,"Barres asymétriques":6.334,"Poutre":9.35,"Sol":8.967}},{"lastname":"PASQUALINI","firstname":"Chiara","club":"ASSOCIATION DE LOISIRS CULTURELLE ET EDUCATIVE ANTONY","city":"ANTONY","team":"Equipe 2","total":29.634,"scores":{"Saut":5.5,"Barres asymétriques":9.467,"Sol":7.567,"Poutre":7.1}},{"lastname":"ASSAM","firstname":"Doria","club":"TOURISTES DE SURESNES","city":"SURESNES","team":"Equipe 1","total":27.684,"scores":{"Sol":8.734,"Saut":5.65,"Barres asymétriques":6.9,"Poutre":6.4}}],"teams":[{"key":"SOCIETE MUNICIPALE PUTEAUX|Equipe 1","club":"SOCIETE MUNICIPALE PUTEAUX","city":"PUTEAUX","label":"Equipe 1","total":108.052},{"key":"ASSOCIATION DE LOISIRS CULTURELLE ET EDUCATIVE ANTONY|Equipe 1","club":"ASSOCIATION DE LOISIRS CULTURELLE ET EDUCATIVE ANTONY","city":"ANTONY","label":"Equipe 1","total":107.935},{"key":"TOURISTES DE SURESNES|Equipe 1","club":"TOURISTES DE SURESNES","city":"SURESNES","label":"Equipe 1","total":103.785},{"key":"ASSOCIATION DE LOISIRS CULTURELLE ET EDUCATIVE ANTONY|Equipe 2","club":"ASSOCIATION DE LOISIRS CULTURELLE ET EDUCATIVE ANTONY","city":"ANTONY","label":"Equipe 2","total":101.268},{"key":"CLAMART GYM. 92|Equipe 1","club":"CLAMART GYM. 92","city":"CLAMART","label":"Equipe 1","total":101.135}]},{"code":"D0921074.56235.D1","label":"Fédéral B 8-10 ans","entityType":"EQU","apparatus":["Saut","Barres asymétriques","Poutre","Sol"],"gymnasts":[{"lastname":"LICOPPE","firstname":"Jade","club":"RUEIL ATHLETIC CLUB GYM. ART.","city":"RUEIL MALMAISON","team":"Equipe 1","total":37.284,"scores":{"Poutre":10.45,"Sol":10.267,"Saut":5.7,"Barres asymétriques":10.867}},{"lastname":"GOSSELIN","firstname":"Sixtine","club":"RUEIL ATHLETIC CLUB GYM. ART.","city":"RUEIL MALMAISON","team":"Equipe 1","total":37.151,"scores":{"Poutre":10.4,"Sol":10.634,"Saut":5.85,"Barres asymétriques":10.267}},{"lastname":"AHMED MOHAMED","firstname":"Helina","club":"CLUB OLYMPIQUE MULTISPORTS BAGNEUX","city":"BAGNEUX","team":"Equipe 1","total":36.618,"scores":{"Barres asymétriques":9.734,"Poutre":10.4,"Sol":10.334,"Saut":6.15}},{"lastname":"BENHAMOU","firstname":"Jenna","club":"RUEIL ATHLETIC CLUB GYM. ART.","city":"RUEIL MALMAISON","team":"Equipe 2","total":36.617,"scores":{"Saut":5.95,"Barres asymétriques":10.167,"Poutre":10.2,"Sol":10.3}},{"lastname":"NIEUVIAERT","firstname":"Justine","club":"RUEIL ATHLETIC CLUB GYM. ART.","city":"RUEIL MALMAISON","team":"Equipe 2","total":36.617,"scores":{"Saut":6.15,"Barres asymétriques":9.9,"Poutre":10.6,"Sol":9.967}},{"lastname":"TONGA","firstname":"Hanae","club":"RUEIL ATHLETIC CLUB GYM. ART.","city":"RUEIL MALMAISON","team":"Equipe 2","total":36.301,"scores":{"Saut":5.85,"Barres asymétriques":9.867,"Poutre":10.05,"Sol":10.534}},{"lastname":"VUJICIC DE MONTERA","firstname":"Gabrielle","club":"RUEIL ATHLETIC CLUB GYM. ART.","city":"RUEIL MALMAISON","team":"Equipe 1","total":36.15,"scores":{"Poutre":10.15,"Sol":10.4,"Saut":6.2,"Barres asymétriques":9.4}},{"lastname":"VEYSSIERE","firstname":"Théa","club":"ETOILE GYMNIQUE DE ROBINSON","city":"LE PLESSIS ROBINSON","team":"Equipe 1","total":36.101,"scores":{"Saut":6.35,"Barres asymétriques":9.767,"Sol":9.834,"Poutre":10.15}},{"lastname":"SAMB","firstname":"Nénessa","club":"RUEIL ATHLETIC CLUB GYM. ART.","city":"RUEIL MALMAISON","team":"Equipe 2","total":36.084,"scores":{"Saut":5.75,"Barres asymétriques":9.3,"Poutre":10.5,"Sol":10.534}},{"lastname":"LANCIEN","firstname":"LEIA","club":"AMICALE DE VILLENEUVE LA GARENNE - COURS MUNICIPAL DE GYMNASTIQUE DE VILLENEUVE","city":"VILLENEUVE LA GARENNE","team":"Equipe 1","total":35.984,"scores":{"Sol":9.934,"Saut":6.05,"Barres asymétriques":9.7,"Poutre":10.3}},{"lastname":"JACQUET DE BROSSARD","firstname":"Adèle","club":"LOISIRS ET CULTURE DES JEUNES - VAUCRESSON","city":"VAUCRESSON","team":"Equipe 1","total":35.968,"scores":{"Barres asymétriques":9.634,"Poutre":10.35,"Sol":10.234,"Saut":5.75}},{"lastname":"HOUI VOIRON","firstname":"Rose","club":"CLUB OLYMPIQUE MULTISPORTS BAGNEUX","city":"BAGNEUX","team":"Equipe 1","total":35.884,"scores":{"Barres asymétriques":8.734,"Poutre":10.65,"Sol":10,"Saut":6.5}},{"lastname":"BLANCHARD","firstname":"Léontine","club":"TOURISTES DE SURESNES","city":"SURESNES","team":"Equipe 1","total":35.75,"scores":{"Sol":10.5,"Saut":5.55,"Barres asymétriques":9.4,"Poutre":10.3}},{"lastname":"MAZEAU","firstname":"Berenice","club":"RUEIL ATHLETIC CLUB GYM. ART.","city":"RUEIL MALMAISON","team":"Equipe 2","total":35.418,"scores":{"Saut":5.7,"Barres asymétriques":8.934,"Poutre":10.25,"Sol":10.534}},{"lastname":"GAITTE PUSZKA","firstname":"Anaïs","club":"OLYMPIC GARENNOIS GYMNASTIQUE","city":"LA GARENNE-COLOMBES","team":"Equipe 1","total":35.351,"scores":{"Poutre":9.4,"Saut":5.85,"Sol":10.134,"Barres asymétriques":9.967}},{"lastname":"VIGNERON","firstname":"Diane","club":"LOISIRS ET CULTURE DES JEUNES - VAUCRESSON","city":"VAUCRESSON","team":"Equipe 1","total":35.318,"scores":{"Barres asymétriques":9.634,"Poutre":9.8,"Sol":9.734,"Saut":6.15}},{"lastname":"BOUAZAOUI","firstname":"LENA","club":"ETOILE GYMNIQUE DE ROBINSON","city":"LE PLESSIS ROBINSON","team":"Equipe 1","total":35.251,"scores":{"Saut":6,"Barres asymétriques":9.267,"Poutre":10.05,"Sol":9.934}},{"lastname":"BELGHITH","firstname":"Dina","club":"RUEIL ATHLETIC CLUB GYM. ART.","city":"RUEIL MALMAISON","team":"Equipe 1","total":35.234,"scores":{"Poutre":8.5,"Sol":10.334,"Saut":6,"Barres asymétriques":10.4}},{"lastname":"HOME","firstname":"Louise","club":"ENTENTE SPORTIVE DE NANTERRE","city":"NANTERRE","team":"Equipe 1","total":34.968,"scores":{"Barres asymétriques":9.134,"Poutre":9.45,"Sol":10.334,"Saut":6.05}},{"lastname":"SENNI","firstname":"Assiya","club":"OLYMPIC GARENNOIS GYMNASTIQUE","city":"LA GARENNE-COLOMBES","team":"Equipe 1","total":34.634,"scores":{"Poutre":8.7,"Sol":10.267,"Saut":5.9,"Barres asymétriques":9.767}},{"lastname":"MAREK","firstname":"Lea","club":"ENTENTE SPORTIVE DE NANTERRE","city":"NANTERRE","team":"Equipe 2","total":34.634,"scores":{"Poutre":10.45,"Sol":10.334,"Saut":5.75,"Barres asymétriques":8.1}},{"lastname":"DELEM COIQUE","firstname":"Naialy","club":"ENTENTE SPORTIVE DE NANTERRE","city":"NANTERRE","team":"Equipe 2","total":34.634,"scores":{"Poutre":10.25,"Sol":9.967,"Saut":5.55,"Barres asymétriques":8.867}},{"lastname":"CAMPART","firstname":"HAYLIE","club":"AMICALE DE VILLENEUVE LA GARENNE - COURS MUNICIPAL DE GYMNASTIQUE DE VILLENEUVE","city":"VILLENEUVE LA GARENNE","team":"Equipe 1","total":34.6,"scores":{"Sol":10.2,"Saut":6.05,"Barres asymétriques":10.3,"Poutre":8.05}},{"lastname":"RIVOIRE","firstname":"Maddie-line","club":"OLYMPIC GARENNOIS GYMNASTIQUE","city":"LA GARENNE-COLOMBES","team":"Equipe 1","total":34.534,"scores":{"Poutre":10.4,"Sol":8.3,"Saut":6.1,"Barres asymétriques":9.734}},{"lastname":"GHANEM","firstname":"Elena","club":"ETOILE GYMNIQUE DE ROBINSON","city":"LE PLESSIS ROBINSON","team":"Equipe 1","total":34.434,"scores":{"Saut":5.65,"Barres asymétriques":8.534,"Poutre":9.95,"Sol":10.3}},{"lastname":"DIOUANI","firstname":"Kyara","club":"ENTENTE SPORTIVE DE NANTERRE","city":"NANTERRE","team":"Equipe 1","total":34.384,"scores":{"Barres asymétriques":8.9,"Poutre":9.35,"Sol":10.334,"Saut":5.8}},{"lastname":"GHERBI","firstname":"Laïa","club":"CLUB OLYMPIQUE MULTISPORTS BAGNEUX","city":"BAGNEUX","team":"Equipe 1","total":34.184,"scores":{"Barres asymétriques":9.934,"Poutre":10.05,"Sol":8.2,"Saut":6}},{"lastname":"BOUCHER ZAROUALA","firstname":"Sofia","club":"ENTENTE SPORTIVE DE NANTERRE","city":"NANTERRE","team":"Equipe 2","total":34.134,"scores":{"Poutre":10.25,"Saut":5.65,"Sol":10.167,"Barres asymétriques":8.067}},{"lastname":"HOURMAN","firstname":"EMMY","club":"AMICALE DE VILLENEUVE LA GARENNE - COURS MUNICIPAL DE GYMNASTIQUE DE VILLENEUVE","city":"VILLENEUVE LA GARENNE","team":"Equipe 1","total":33.884,"scores":{"Sol":10.1,"Saut":6.65,"Barres asymétriques":9.034,"Poutre":8.1}},{"lastname":"CARRON DE LA CARRIERE","firstname":"Margaux","club":"TOURISTES DE SURESNES","city":"SURESNES","team":"Equipe 1","total":33.818,"scores":{"Sol":8.334,"Barres asymétriques":9.634,"Saut":5.6,"Poutre":10.25}},{"lastname":"AHRAS","firstname":"Léa","club":"CLUB OLYMPIQUE MULTISPORTS BAGNEUX","city":"BAGNEUX","team":"Equipe 1","total":33.45,"scores":{"Barres asymétriques":10.3,"Poutre":10.4,"Sol":6.7,"Saut":6.05}},{"lastname":"MEKDAD","firstname":"Meriem","club":"ENTENTE SPORTIVE DE NANTERRE","city":"NANTERRE","team":"Equipe 2","total":33.434,"scores":{"Poutre":8.7,"Sol":10.467,"Saut":5.3,"Barres asymétriques":8.967}},{"lastname":"HOUI VOIRON","firstname":"Mia","club":"CLUB OLYMPIQUE MULTISPORTS BAGNEUX","city":"BAGNEUX","team":"Equipe 1","total":33.201,"scores":{"Barres asymétriques":10.034,"Poutre":9.85,"Sol":7.267,"Saut":6.05}},{"lastname":"EL ATROUBI","firstname":"Lina","club":"ENTENTE SPORTIVE DE NANTERRE","city":"NANTERRE","team":"Equipe 1","total":33.068,"scores":{"Barres asymétriques":8.434,"Poutre":9.85,"Sol":9.334,"Saut":5.45}},{"lastname":"MANIJEAN GOVIN","firstname":"Thelya","club":"ETOILE GYMNIQUE DE ROBINSON","city":"LE PLESSIS ROBINSON","team":"Equipe 1","total":33,"scores":{"Saut":5.75,"Barres asymétriques":9.7,"Poutre":7.95,"Sol":9.6}},{"lastname":"POSTAL DEGUIGNE","firstname":"Lyanah","club":"AMICALE DE VILLENEUVE LA GARENNE - COURS MUNICIPAL DE GYMNASTIQUE DE VILLENEUVE","city":"VILLENEUVE LA GARENNE","team":"Equipe 1","total":32.884,"scores":{"Sol":8.034,"Saut":5.55,"Barres asymétriques":9.7,"Poutre":9.6}},{"lastname":"MURET","firstname":"Chloé","club":"TOURISTES DE SURESNES","city":"SURESNES","team":"Equipe 1","total":32.717,"scores":{"Sol":7.267,"Saut":5.65,"Barres asymétriques":9.6,"Poutre":10.2}},{"lastname":"DA SILVA","firstname":"Mia","club":"LOISIRS ET CULTURE DES JEUNES - VAUCRESSON","city":"VAUCRESSON","team":"Equipe 1","total":32.367,"scores":{"Barres asymétriques":8.067,"Poutre":9.95,"Sol":8.7,"Saut":5.65}},{"lastname":"BA","firstname":"Olivia","club":"TOURISTES DE SURESNES","city":"SURESNES","team":"Equipe 1","total":32.167,"scores":{"Sol":8.667,"Saut":6.05,"Barres asymétriques":9.8,"Poutre":7.65}},{"lastname":"SCHLAPPI","firstname":"Thaïs","club":"OLYMPIC GARENNOIS GYMNASTIQUE","city":"LA GARENNE-COLOMBES","team":"Equipe 1","total":32.068,"scores":{"Poutre":7.65,"Sol":10.334,"Saut":5.55,"Barres asymétriques":8.534}},{"lastname":"KHELIFI","firstname":"Warda","club":"ENTENTE SPORTIVE DE NANTERRE","city":"NANTERRE","team":"Equipe 1","total":30.351,"scores":{"Barres asymétriques":9.234,"Sol":7.867,"Poutre":7.4,"Saut":5.85}},{"lastname":"LOUIS","firstname":"Salma","club":"TOURISTES DE SURESNES","city":"SURESNES","team":"Equipe 1","total":30.267,"scores":{"Sol":7.2,"Saut":5.8,"Barres asymétriques":9.067,"Poutre":8.2}},{"lastname":"ENCARNACAO","firstname":"Eléa","club":"OLYMPIC GARENNOIS GYMNASTIQUE","city":"LA GARENNE-COLOMBES","team":"Equipe 1","total":30.117,"scores":{"Poutre":8.45,"Sol":8.267,"Saut":5.5,"Barres asymétriques":7.9}},{"lastname":"BOUTA","firstname":"Jade","club":"AMICALE DE VILLENEUVE LA GARENNE - COURS MUNICIPAL DE GYMNASTIQUE DE VILLENEUVE","city":"VILLENEUVE LA GARENNE","team":"Equipe 1","total":30.1,"scores":{"Sol":5.5,"Saut":5.8,"Barres asymétriques":9.5,"Poutre":9.3}}],"teams":[{"key":"RUEIL ATHLETIC CLUB GYM. ART.|Equipe 1","club":"RUEIL ATHLETIC CLUB GYM. ART.","city":"RUEIL MALMAISON","label":"Equipe 1","total":111.952},{"key":"RUEIL ATHLETIC CLUB GYM. ART.|Equipe 2","club":"RUEIL ATHLETIC CLUB GYM. ART.","city":"RUEIL MALMAISON","label":"Equipe 2","total":110.836},{"key":"CLUB OLYMPIQUE MULTISPORTS BAGNEUX|Equipe 1","club":"CLUB OLYMPIQUE MULTISPORTS BAGNEUX","city":"BAGNEUX","label":"Equipe 1","total":108.952},{"key":"AMICALE DE VILLENEUVE LA GARENNE - COURS MUNICIPAL DE GYMNASTIQUE DE VILLENEUVE|Equipe 1","club":"AMICALE DE VILLENEUVE LA GARENNE - COURS MUNICIPAL DE GYMNASTIQUE DE VILLENEUVE","city":"VILLENEUVE LA GARENNE","label":"Equipe 1","total":107.884},{"key":"ETOILE GYMNIQUE DE ROBINSON|Equipe 1","club":"ETOILE GYMNIQUE DE ROBINSON","city":"LE PLESSIS ROBINSON","label":"Equipe 1","total":107.052},{"key":"OLYMPIC GARENNOIS GYMNASTIQUE|Equipe 1","club":"OLYMPIC GARENNOIS GYMNASTIQUE","city":"LA GARENNE-COLOMBES","label":"Equipe 1","total":106.553},{"key":"ENTENTE SPORTIVE DE NANTERRE|Equipe 2","club":"ENTENTE SPORTIVE DE NANTERRE","city":"NANTERRE","label":"Equipe 2","total":104.802},{"key":"TOURISTES DE SURESNES|Equipe 1","club":"TOURISTES DE SURESNES","city":"SURESNES","label":"Equipe 1","total":104.785},{"key":"LOISIRS ET CULTURE DES JEUNES - VAUCRESSON|Equipe 1","club":"LOISIRS ET CULTURE DES JEUNES - VAUCRESSON","city":"VAUCRESSON","label":"Equipe 1","total":103.653},{"key":"ENTENTE SPORTIVE DE NANTERRE|Equipe 1","club":"ENTENTE SPORTIVE DE NANTERRE","city":"NANTERRE","label":"Equipe 1","total":103.62}]},{"code":"D0920001.55931.D1","label":"Federale B 7-8 ans GAF","entityType":"EQU","apparatus":["Saut","Barres asymétriques","Poutre","Sol"],"gymnasts":[{"lastname":"ZIANI","firstname":"Inès","club":"SOCIETE MUNICIPALE PUTEAUX","city":"PUTEAUX","team":"Equipe 1","total":35.967,"scores":{"Poutre":10.1,"Sol":10.1,"Saut":6.367,"Barres asymétriques":9.4}},{"lastname":"SOCHAY","firstname":"Elise","club":"CLAMART GYM. 92","city":"CLAMART","team":"Equipe 1","total":35.768,"scores":{"Barres asymétriques":9.867,"Poutre":10.434,"Sol":9.7,"Saut":5.767}},{"lastname":"RIGAUD","firstname":"Alix","club":"CLAMART GYM. 92","city":"CLAMART","team":"Equipe 1","total":35.768,"scores":{"Barres asymétriques":10.467,"Poutre":9.134,"Sol":9.867,"Saut":6.3}},{"lastname":"BAKAYOKO","firstname":"Jade","club":"CLAMART GYM. 92","city":"CLAMART","team":"Equipe 1","total":35.335,"scores":{"Barres asymétriques":9.634,"Poutre":9.1,"Sol":10.634,"Saut":5.967}},{"lastname":"GUICHOUX","firstname":"Maëlane","club":"ETOILE GYMNIQUE DE ROBINSON","city":"LE PLESSIS ROBINSON","team":"Equipe 1","total":34.934,"scores":{"Sol":10.567,"Saut":5.167,"Barres asymétriques":9.1,"Poutre":10.1}},{"lastname":"JOUBERT","firstname":"Bérénice","club":"ETOILE GYMNIQUE DE ROBINSON","city":"LE PLESSIS ROBINSON","team":"Equipe 1","total":34.802,"scores":{"Sol":10.034,"Saut":6.334,"Barres asymétriques":8,"Poutre":10.434}},{"lastname":"HAMZA","firstname":"Jade","club":"OLYMPIC GARENNOIS GYMNASTIQUE","city":"LA GARENNE-COLOMBES","team":"Equipe 1","total":34.669,"scores":{"Saut":5.434,"Barres asymétriques":9.234,"Poutre":10.034,"Sol":9.967}},{"lastname":"BENHAMOU","firstname":"Anouk","club":"SOCIETE MUNICIPALE PUTEAUX","city":"PUTEAUX","team":"Equipe 1","total":34.235,"scores":{"Poutre":10.534,"Sol":9.267,"Saut":6.3,"Barres asymétriques":8.134}},{"lastname":"JOUBERTON","firstname":"Juliette","club":"CLAMART GYM. 92","city":"CLAMART","team":"Equipe 1","total":33.501,"scores":{"Barres asymétriques":10.5,"Poutre":9.134,"Sol":7.867,"Saut":6}},{"lastname":"PESCIA","firstname":"Chloe","club":"SOCIETE MUNICIPALE PUTEAUX","city":"PUTEAUX","team":"Equipe 1","total":33.435,"scores":{"Poutre":10.034,"Sol":9.7,"Saut":5.134,"Barres asymétriques":8.567}},{"lastname":"SEKKAT","firstname":"Abla","club":"OLYMPIC GARENNOIS GYMNASTIQUE","city":"LA GARENNE-COLOMBES","team":"Equipe 1","total":32.501,"scores":{"Saut":5.967,"Barres asymétriques":7.567,"Poutre":9.667,"Sol":9.3}},{"lastname":"BERGEZ","firstname":"Alex","club":"SOCIETE MUNICIPALE PUTEAUX","city":"PUTEAUX","team":"Equipe 1","total":32.268,"scores":{"Poutre":7.8,"Saut":6.134,"Sol":10.5,"Barres asymétriques":7.834}},{"lastname":"DAHAB","firstname":"Jennah","club":"ETOILE GYMNIQUE DE ROBINSON","city":"LE PLESSIS ROBINSON","team":"Equipe 1","total":30.368,"scores":{"Sol":9.1,"Saut":5.234,"Barres asymétriques":8.667,"Poutre":7.367}},{"lastname":"BEN-MESMOUDI","firstname":"Hanna","club":"SOCIETE MUNICIPALE PUTEAUX","city":"PUTEAUX","team":"Equipe 1","total":29.368,"scores":{"Poutre":9.5,"Sol":8.867,"Saut":4.367,"Barres asymétriques":6.634}},{"lastname":"WOLSKI","firstname":"Andréa","club":"OLYMPIC GARENNOIS GYMNASTIQUE","city":"LA GARENNE-COLOMBES","team":"Equipe 1","total":27.001,"scores":{"Saut":5.3,"Barres asymétriques":8.467,"Poutre":5.567,"Sol":7.667}}],"teams":[{"key":"CLAMART GYM. 92|Equipe 1","club":"CLAMART GYM. 92","city":"CLAMART","label":"Equipe 1","total":108.004},{"key":"SOCIETE MUNICIPALE PUTEAUX|Equipe 1","club":"SOCIETE MUNICIPALE PUTEAUX","city":"PUTEAUX","label":"Equipe 1","total":105.87},{"key":"ETOILE GYMNIQUE DE ROBINSON|Equipe 1","club":"ETOILE GYMNIQUE DE ROBINSON","city":"LE PLESSIS ROBINSON","label":"Equipe 1","total":100.104},{"key":"OLYMPIC GARENNOIS GYMNASTIQUE|Equipe 1","club":"OLYMPIC GARENNOIS GYMNASTIQUE","city":"LA GARENNE-COLOMBES","label":"Equipe 1","total":94.171}]},{"code":"D0920002.55932.D1","label":"Federale B 7-9 ans GAF","entityType":"EQU","apparatus":["Saut","Barres asymétriques","Poutre","Sol"],"gymnasts":[{"lastname":"BRUN","firstname":"Madeleine","club":"LA VAILLANTE CLICHY","city":"CLICHY","team":"Equipe 1","total":38.668,"scores":{"Sol":10.8,"Saut":6.734,"Barres asymétriques":10.567,"Poutre":10.567}},{"lastname":"HALABISKY","firstname":"Doris","club":"LA VAILLANTE CLICHY","city":"CLICHY","team":"Equipe 1","total":38.234,"scores":{"Sol":10.5,"Saut":6.6,"Barres asymétriques":10.567,"Poutre":10.567}},{"lastname":"FOUSSE","firstname":"Manon","club":"RUEIL ATHLETIC CLUB GYM. ART.","city":"RUEIL MALMAISON","team":"Equipe 1","total":37.235,"scores":{"Saut":6.234,"Barres asymétriques":10.5,"Poutre":10.334,"Sol":10.167}},{"lastname":"DRAY","firstname":"Hannah","club":"LA VAILLANTE CLICHY","city":"CLICHY","team":"Equipe 1","total":37.068,"scores":{"Sol":10.634,"Saut":6.667,"Barres asymétriques":9.4,"Poutre":10.367}},{"lastname":"DEBELUT","firstname":"CLEMENCE","club":"L'ELAN GYMNIQUE DE COURBEVOIE","city":"COURBEVOIE","team":"Equipe 2","total":37.001,"scores":{"Barres asymétriques":10.3,"Poutre":10.467,"Sol":10.434,"Saut":5.8}},{"lastname":"DUVAL","firstname":"Noemie","club":"RUEIL ATHLETIC CLUB GYM. ART.","city":"RUEIL MALMAISON","team":"Equipe 1","total":36.968,"scores":{"Saut":6.1,"Barres asymétriques":10.167,"Poutre":10.367,"Sol":10.334}},{"lastname":"FRANCOMME","firstname":"Salomé","club":"ETOILE GYMNIQUE DE ROBINSON","city":"LE PLESSIS ROBINSON","team":"Equipe 1","total":36.968,"scores":{"Saut":5.934,"Barres asymétriques":9.634,"Poutre":10.7,"Sol":10.7}},{"lastname":"NOWAK","firstname":"Alice","club":"RUEIL ATHLETIC CLUB GYM. ART.","city":"RUEIL MALMAISON","team":"Equipe 1","total":36.935,"scores":{"Saut":6.2,"Barres asymétriques":10.134,"Poutre":10.067,"Sol":10.534}},{"lastname":"RIBEIRO MARTINS","firstname":"Irïs","club":"ETOILE GYMNIQUE DE ROBINSON","city":"LE PLESSIS ROBINSON","team":"Equipe 1","total":36.901,"scores":{"Saut":6.4,"Poutre":10.267,"Barres asymétriques":9.9,"Sol":10.334}},{"lastname":"HORTH IOCHEM","firstname":"Inaya","club":"LA VAILLANTE CLICHY","city":"CLICHY","team":"Equipe 1","total":36.635,"scores":{"Sol":10.567,"Saut":6.434,"Barres asymétriques":9.134,"Poutre":10.5}},{"lastname":"KADOUN","firstname":"Sarah","club":"ASSOCIATION DE LOISIRS CULTURELLE ET EDUCATIVE ANTONY","city":"ANTONY","team":"Equipe 1","total":36.634,"scores":{"Saut":5.934,"Barres asymétriques":10,"Poutre":10.3,"Sol":10.4}},{"lastname":"CASAUX","firstname":"Chloé","club":"ETOILE GYMNIQUE DE ROBINSON","city":"LE PLESSIS ROBINSON","team":"Equipe 1","total":36.535,"scores":{"Saut":5.967,"Barres asymétriques":9.967,"Poutre":10.267,"Sol":10.334}},{"lastname":"LIAN","firstname":"Eliette","club":"L'ELAN GYMNIQUE DE COURBEVOIE","city":"COURBEVOIE","team":"Equipe 1","total":36.468,"scores":{"Sol":10.1,"Saut":5.834,"Barres asymétriques":10,"Poutre":10.534}},{"lastname":"CASTAGNA AYADI","firstname":"Lily-Rose","club":"ETOILE GYMNIQUE DE ROBINSON","city":"LE PLESSIS ROBINSON","team":"Equipe 1","total":36.401,"scores":{"Saut":6.3,"Barres asymétriques":9.2,"Poutre":10.434,"Sol":10.467}},{"lastname":"KERBORIOU","firstname":"Luna","club":"ETOILE GYMNIQUE DE ROBINSON","city":"LE PLESSIS ROBINSON","team":"Equipe 1","total":36.034,"scores":{"Saut":5.5,"Barres asymétriques":9.834,"Poutre":10.4,"Sol":10.3}},{"lastname":"LORDEREAU","firstname":"Margaux","club":"OLYMPIC GARENNOIS GYMNASTIQUE","city":"LA GARENNE-COLOMBES","team":"Equipe 1","total":35.801,"scores":{"Barres asymétriques":9.334,"Poutre":10.167,"Sol":10.6,"Saut":5.7}},{"lastname":"FIGUEIRAS","firstname":"Julie","club":"JEUNE SEVRIENNE","city":"SEVRES","team":"Equipe 1","total":35.735,"scores":{"Barres asymétriques":8.667,"Poutre":10.267,"Sol":10.234,"Saut":6.567}},{"lastname":"PUYDUPIN","firstname":"Nina","club":"RUEIL ATHLETIC CLUB GYM. ART.","city":"RUEIL MALMAISON","team":"Equipe 1","total":35.701,"scores":{"Saut":5.9,"Barres asymétriques":10.2,"Poutre":8.934,"Sol":10.667}},{"lastname":"SULLY","firstname":"Khelyssa","club":"CLUB OLYMPIQUE MULTISPORTS BAGNEUX","city":"BAGNEUX","team":"Equipe 1","total":35.667,"scores":{"Poutre":10.3,"Sol":9.7,"Saut":6.067,"Barres asymétriques":9.6}},{"lastname":"TANGOA","firstname":"Ashley","club":"JEUNE SEVRIENNE","city":"SEVRES","team":"Equipe 1","total":35.235,"scores":{"Barres asymétriques":8.767,"Poutre":9.967,"Sol":10.467,"Saut":6.034}},{"lastname":"NOPHAL","firstname":"Yoanna","club":"L'ELAN GYMNIQUE DE COURBEVOIE","city":"COURBEVOIE","team":"Equipe 2","total":35.201,"scores":{"Barres asymétriques":9.534,"Poutre":10.367,"Sol":9.5,"Saut":5.8}},{"lastname":"GUILLERM","firstname":"Inès","club":"ASSOCIATION DE LOISIRS CULTURELLE ET EDUCATIVE ANTONY","city":"ANTONY","team":"Equipe 1","total":35.135,"scores":{"Saut":6.067,"Barres asymétriques":8.934,"Poutre":10.2,"Sol":9.934}},{"lastname":"ABOU CHOUKAIR","firstname":"Maria","club":"CLUB OLYMPIQUE MULTISPORTS BAGNEUX","city":"BAGNEUX","team":"Equipe 1","total":35.101,"scores":{"Sol":10.467,"Saut":5.867,"Barres asymétriques":8.767,"Poutre":10}},{"lastname":"VUILLERME","firstname":"Lina","club":"L'ELAN GYMNIQUE DE COURBEVOIE","city":"COURBEVOIE","team":"Equipe 2","total":35.067,"scores":{"Barres asymétriques":9.7,"Poutre":9.767,"Sol":9.8,"Saut":5.8}},{"lastname":"FAKHFAKH","firstname":"Linda","club":"ASSOCIATION DE LOISIRS CULTURELLE ET EDUCATIVE ANTONY","city":"ANTONY","team":"Equipe 1","total":35.035,"scores":{"Saut":5.767,"Barres asymétriques":9.067,"Poutre":9.934,"Sol":10.267}},{"lastname":"DOIDY MAZZETTO","firstname":"Bérénice","club":"L'ELAN GYMNIQUE DE COURBEVOIE","city":"COURBEVOIE","team":"Equipe 2","total":34.901,"scores":{"Barres asymétriques":9.4,"Sol":9.967,"Poutre":10.067,"Saut":5.467}},{"lastname":"CHIKOUCHE","firstname":"Amira","club":"ETOILE GYMNIQUE DE ROBINSON","city":"LE PLESSIS ROBINSON","team":"Equipe 3","total":34.735,"scores":{"Poutre":10.034,"Sol":10.034,"Saut":5.5,"Barres asymétriques":9.167}},{"lastname":"TOUYAROT","firstname":"ALIX","club":"TOURISTES DE SURESNES","city":"SURESNES","team":"Equipe 1","total":34.702,"scores":{"Saut":5.734,"Poutre":9.334,"Barres asymétriques":10.067,"Sol":9.567}},{"lastname":"MOREIL","firstname":"Anastasia","club":"L'ELAN GYMNIQUE DE COURBEVOIE","city":"COURBEVOIE","team":"Equipe 1","total":34.534,"scores":{"Sol":7.967,"Saut":6.067,"Barres asymétriques":10.1,"Poutre":10.4}},{"lastname":"SISSOKO","firstname":"Soumaya","club":"JEUNE SEVRIENNE","city":"SEVRES","team":"Equipe 1","total":34.468,"scores":{"Poutre":10.034,"Sol":10.5,"Saut":6.067,"Barres asymétriques":7.867}},{"lastname":"JEZEQUEL","firstname":"Soline","club":"L'ELAN GYMNIQUE DE COURBEVOIE","city":"COURBEVOIE","team":"Equipe 1","total":34.368,"scores":{"Sol":10.6,"Saut":5.934,"Barres asymétriques":8.767,"Poutre":9.067}},{"lastname":"HAFIDI","firstname":"Manel","club":"TOURISTES DE SURESNES","city":"SURESNES","team":"Equipe 1","total":34.335,"scores":{"Saut":5.4,"Barres asymétriques":8.834,"Poutre":9.734,"Sol":10.367}},{"lastname":"TAMBOURA","firstname":"Fatouma","club":"ETOILE GYMNIQUE DE ROBINSON","city":"LE PLESSIS ROBINSON","team":"Equipe 2","total":34.269,"scores":{"Poutre":10.067,"Sol":10.234,"Saut":5.234,"Barres asymétriques":8.734}},{"lastname":"HISSOU","firstname":"Nawel","club":"JEUNE SEVRIENNE","city":"SEVRES","team":"Equipe 1","total":34.035,"scores":{"Barres asymétriques":9.734,"Poutre":8.967,"Sol":9.2,"Saut":6.134}},{"lastname":"LENOIR","firstname":"Eline","club":"OLYMPIC GARENNOIS GYMNASTIQUE","city":"LA GARENNE-COLOMBES","team":"Equipe 1","total":34.001,"scores":{"Barres asymétriques":8,"Poutre":10.467,"Sol":9.867,"Saut":5.667}},{"lastname":"BAKIRAS","firstname":"Lyna","club":"ETOILE GYMNIQUE DE ROBINSON","city":"LE PLESSIS ROBINSON","team":"Equipe 3","total":33.869,"scores":{"Poutre":10.267,"Sol":10.034,"Saut":6.234,"Barres asymétriques":7.334}},{"lastname":"BOUAJAJA","firstname":"Yosr","club":"CLUB OLYMPIQUE MULTISPORTS BAGNEUX","city":"BAGNEUX","team":"Equipe 1","total":33.802,"scores":{"Sol":9.8,"Saut":5.734,"Barres asymétriques":8.634,"Poutre":9.634}},{"lastname":"ROSE DREANO","firstname":"Charlotte","club":"TOURISTES DE SURESNES","city":"SURESNES","team":"Equipe 1","total":33.734,"scores":{"Saut":5.8,"Barres asymétriques":8.6,"Poutre":9.3,"Sol":10.034}},{"lastname":"TOURÉ","firstname":"Iris","club":"L'ELAN GYMNIQUE DE COURBEVOIE","city":"COURBEVOIE","team":"Equipe 1","total":33.668,"scores":{"Sol":9.7,"Saut":5.834,"Barres asymétriques":8.934,"Poutre":9.2}},{"lastname":"MOURGUES","firstname":"Giullya","club":"CLUB OLYMPIQUE MULTISPORTS BAGNEUX","city":"BAGNEUX","team":"Equipe 1","total":33.501,"scores":{"Sol":9.9,"Saut":6.2,"Barres asymétriques":8.534,"Poutre":8.867}},{"lastname":"RIACHY","firstname":"Marion","club":"L'ELAN GYMNIQUE DE COURBEVOIE","city":"COURBEVOIE","team":"Equipe 2","total":33.135,"scores":{"Barres asymétriques":9,"Poutre":8.567,"Sol":9.834,"Saut":5.734}},{"lastname":"PECQUEUR","firstname":"Louise","club":"OLYMPIC GARENNOIS GYMNASTIQUE","city":"LA GARENNE-COLOMBES","team":"Equipe 1","total":33.035,"scores":{"Barres asymétriques":8.367,"Poutre":8.734,"Sol":10.034,"Saut":5.9}},{"lastname":"NEGHIZ","firstname":"Emna","club":"ETOILE GYMNIQUE DE ROBINSON","city":"LE PLESSIS ROBINSON","team":"Equipe 3","total":32.769,"scores":{"Poutre":9.834,"Sol":9.067,"Saut":5.734,"Barres asymétriques":8.134}},{"lastname":"YONGUENG","firstname":"Tracy","club":"CLUB OLYMPIQUE MULTISPORTS BAGNEUX","city":"BAGNEUX","team":"Equipe 1","total":32.734,"scores":{"Sol":10.634,"Saut":6.3,"Barres asymétriques":5.8,"Poutre":10}},{"lastname":"CHEDAILLE","firstname":"Charlyne","club":"RUEIL ATHLETIC CLUB GYM. ART.","city":"RUEIL MALMAISON","team":"Equipe 1","total":32.568,"scores":{"Saut":5.867,"Poutre":9.167,"Barres asymétriques":7.6,"Sol":9.934}},{"lastname":"DJILANI","firstname":"Edmée","club":"OLYMPIC GARENNOIS GYMNASTIQUE","city":"LA GARENNE-COLOMBES","team":"Equipe 1","total":32.235,"scores":{"Barres asymétriques":8.367,"Poutre":10.134,"Sol":8.467,"Saut":5.267}},{"lastname":"JOLY VEGLIA","firstname":"Lou","club":"TOURISTES DE SURESNES","city":"SURESNES","team":"Equipe 1","total":32.169,"scores":{"Saut":5.634,"Poutre":7.867,"Barres asymétriques":9.134,"Sol":9.534}},{"lastname":"JOORY","firstname":"Eden","club":"OLYMPIC GARENNOIS GYMNASTIQUE","city":"LA GARENNE-COLOMBES","team":"Equipe 1","total":32.001,"scores":{"Saut":4.9,"Barres asymétriques":8.1,"Poutre":9.434,"Sol":9.567}},{"lastname":"SELLENET","firstname":"Manon","club":"ETOILE GYMNIQUE DE ROBINSON","city":"LE PLESSIS ROBINSON","team":"Equipe 2","total":31.934,"scores":{"Poutre":8.834,"Sol":9.4,"Saut":5.9,"Barres asymétriques":7.8}},{"lastname":"VERRIER","firstname":"Nelly","club":"ETOILE GYMNIQUE DE ROBINSON","city":"LE PLESSIS ROBINSON","team":"Equipe 2","total":31.601,"scores":{"Poutre":9.967,"Sol":9.7,"Saut":5.867,"Barres asymétriques":6.067}},{"lastname":"SAID","firstname":"Aïssatou","club":"ETOILE GYMNIQUE DE ROBINSON","city":"LE PLESSIS ROBINSON","team":"Equipe 2","total":31.068,"scores":{"Poutre":9.4,"Sol":9.567,"Saut":5.234,"Barres asymétriques":6.867}},{"lastname":"AID","firstname":"Selma","club":"ENTENTE SPORTIVE DE NANTERRE","city":"NANTERRE","team":"Equipe 1","total":29.636,"scores":{"Poutre":7.534,"Sol":10.534,"Barres asymétriques":6.834,"Saut":4.734}},{"lastname":"ZHOU","firstname":"Philicia","club":"ETOILE GYMNIQUE DE ROBINSON","city":"LE PLESSIS ROBINSON","team":"Equipe 3","total":29.601,"scores":{"Poutre":8.9,"Sol":9.267,"Saut":5.034,"Barres asymétriques":6.4}},{"lastname":"BENJAMIN","firstname":"Lya","club":"ENTENTE SPORTIVE DE NANTERRE","city":"NANTERRE","team":"Equipe 1","total":28.901,"scores":{"Barres asymétriques":7.8,"Poutre":6.034,"Sol":9.2,"Saut":5.867}},{"lastname":"SIBADE","firstname":"Eva","club":"ENTENTE SPORTIVE DE NANTERRE","city":"NANTERRE","team":"Equipe 1","total":28.901,"scores":{"Barres asymétriques":8.467,"Poutre":7.2,"Sol":7.867,"Saut":5.367}},{"lastname":"LEMONNIER","firstname":"Esther","club":"JEUNE SEVRIENNE","city":"SEVRES","team":"Equipe 1","total":27.402,"scores":{"Poutre":8.334,"Sol":7.534,"Saut":5.434,"Barres asymétriques":6.1}},{"lastname":"SAIDANE","firstname":"Firdaous","club":"ENTENTE SPORTIVE DE NANTERRE","city":"NANTERRE","team":"Equipe 1","total":25.601,"scores":{"Barres asymétriques":5.334,"Poutre":7.167,"Sol":8,"Saut":5.1}},{"lastname":"PERSU","firstname":"Anne mari elen","club":"ENTENTE SPORTIVE DE NANTERRE","city":"NANTERRE","team":"Equipe 1","total":24.702,"scores":{"Barres asymétriques":6.867,"Poutre":7.534,"Sol":5.534,"Saut":4.767}}],"teams":[{"key":"LA VAILLANTE CLICHY|Equipe 1","club":"LA VAILLANTE CLICHY","city":"CLICHY","label":"Equipe 1","total":114.17},{"key":"RUEIL ATHLETIC CLUB GYM. ART.|Equipe 1","club":"RUEIL ATHLETIC CLUB GYM. ART.","city":"RUEIL MALMAISON","label":"Equipe 1","total":111.704},{"key":"ETOILE GYMNIQUE DE ROBINSON|Equipe 1","club":"ETOILE GYMNIQUE DE ROBINSON","city":"LE PLESSIS ROBINSON","label":"Equipe 1","total":111.403},{"key":"L'ELAN GYMNIQUE DE COURBEVOIE|Equipe 2","club":"L'ELAN GYMNIQUE DE COURBEVOIE","city":"COURBEVOIE","label":"Equipe 2","total":108.07},{"key":"JEUNE SEVRIENNE|Equipe 1","club":"JEUNE SEVRIENNE","city":"SEVRES","label":"Equipe 1","total":107.405},{"key":"L'ELAN GYMNIQUE DE COURBEVOIE|Equipe 1","club":"L'ELAN GYMNIQUE DE COURBEVOIE","city":"COURBEVOIE","label":"Equipe 1","total":107.403},{"key":"CLUB OLYMPIQUE MULTISPORTS BAGNEUX|Equipe 1","club":"CLUB OLYMPIQUE MULTISPORTS BAGNEUX","city":"BAGNEUX","label":"Equipe 1","total":106.869},{"key":"ASSOCIATION DE LOISIRS CULTURELLE ET EDUCATIVE ANTONY|Equipe 1","club":"ASSOCIATION DE LOISIRS CULTURELLE ET EDUCATIVE ANTONY","city":"ANTONY","label":"Equipe 1","total":106.804},{"key":"OLYMPIC GARENNOIS GYMNASTIQUE|Equipe 1","club":"OLYMPIC GARENNOIS GYMNASTIQUE","city":"LA GARENNE-COLOMBES","label":"Equipe 1","total":104.604},{"key":"TOURISTES DE SURESNES|Equipe 1","club":"TOURISTES DE SURESNES","city":"SURESNES","label":"Equipe 1","total":103.539},{"key":"ETOILE GYMNIQUE DE ROBINSON|Equipe 3","club":"ETOILE GYMNIQUE DE ROBINSON","city":"LE PLESSIS ROBINSON","label":"Equipe 3","total":101.573},{"key":"ETOILE GYMNIQUE DE ROBINSON|Equipe 2","club":"ETOILE GYMNIQUE DE ROBINSON","city":"LE PLESSIS ROBINSON","label":"Equipe 2","total":99.337},{"key":"ENTENTE SPORTIVE DE NANTERRE|Equipe 1","club":"ENTENTE SPORTIVE DE NANTERRE","city":"NANTERRE","label":"Equipe 1","total":89.47}]},{"code":"D0921071.56233.D1","label":"Trophée ID 10-13 ans","entityType":"EQU","apparatus":["Saut","Barres asymétriques","Poutre","Sol"],"gymnasts":[{"lastname":"PATRNOTTE","firstname":"Danae","club":"STADE MULTISPORTS DE MONTROUGE - SECTION GYMNASTIQUE ARTISTIQUE","city":"MONTROUGE","team":"Equipe 1","total":22.268,"scores":{"Poutre":6.067,"Sol":5.934,"Barres asymétriques":5.3,"Saut":4.967}},{"lastname":"LEPEE","firstname":"Sidonie","club":"LEVALLOIS SPORTING CLUB - SECTION GYMNASTIQUE ARTISTIQUE","city":"LEVALLOIS","team":"Equipe 1","total":21.701,"scores":{"Saut":5.3,"Barres asymétriques":5.5,"Poutre":5.334,"Sol":5.567}},{"lastname":"D ALIMONTE","firstname":"Maya","club":"STADE MULTISPORTS DE MONTROUGE - SECTION GYMNASTIQUE ARTISTIQUE","city":"MONTROUGE","team":"Equipe 1","total":21.368,"scores":{"Poutre":4.767,"Sol":5.734,"Saut":5.567,"Barres asymétriques":5.3}},{"lastname":"CAMARA","firstname":"Leilany","club":"CLUB OLYMPIQUE MULTISPORTS BAGNEUX","city":"BAGNEUX","team":"Equipe 1","total":21.168,"scores":{"Saut":5.7,"Barres asymétriques":4.734,"Poutre":5.2,"Sol":5.534}},{"lastname":"MANIEMA","firstname":"Liorah","club":"SOCIETE MUNICIPALE PUTEAUX","city":"PUTEAUX","team":"Equipe 1","total":21.135,"scores":{"Sol":5.734,"Saut":5.234,"Barres asymétriques":4.6,"Poutre":5.567}},{"lastname":"BRUNET","firstname":"Manon","club":"STADE MULTISPORTS DE MONTROUGE - SECTION GYMNASTIQUE ARTISTIQUE","city":"MONTROUGE","team":"Equipe 1","total":21.101,"scores":{"Sol":6.167,"Poutre":4.9,"Barres asymétriques":4.634,"Saut":5.4}},{"lastname":"GUILLAUBY","firstname":"Mélia","club":"ETOILE GYMNIQUE DE ROBINSON","city":"LE PLESSIS ROBINSON","team":"Equipe 1","total":20.902,"scores":{"Poutre":5.534,"Saut":5.234,"Sol":5.534,"Barres asymétriques":4.6}},{"lastname":"BAE","firstname":"Luniel","club":"SOCIETE MUNICIPALE PUTEAUX","city":"PUTEAUX","team":"Equipe 1","total":20.768,"scores":{"Saut":4.134,"Barres asymétriques":5.234,"Sol":5.7,"Poutre":5.7}},{"lastname":"AMAOUCHE","firstname":"Camilia","club":"CLUB OLYMPIQUE MULTISPORTS BAGNEUX","city":"BAGNEUX","team":"Equipe 1","total":20.301,"scores":{"Saut":5.9,"Barres asymétriques":4.467,"Poutre":5.434,"Sol":4.5}},{"lastname":"PIALAT","firstname":"Jeanne","club":"BOIS COLOMBES SPORTS","city":"BOIS COLOMBES","team":"Equipe 2","total":20.035,"scores":{"Barres asymétriques":5,"Poutre":5.434,"Sol":5.334,"Saut":4.267}},{"lastname":"LARBI","firstname":"Alia ","club":"CLUB OLYMPIQUE MULTISPORTS BAGNEUX","city":"BAGNEUX","team":"Equipe 1","total":19.935,"scores":{"Saut":5.134,"Barres asymétriques":4.434,"Poutre":5.2,"Sol":5.167}},{"lastname":"ABOU AHMED","firstname":"Carla","club":"AMICALE DE VILLENEUVE LA GARENNE - COURS MUNICIPAL DE GYMNASTIQUE DE VILLENEUVE","city":"VILLENEUVE LA GARENNE","team":"Equipe 1","total":19.867,"scores":{"Poutre":5.567,"Sol":5.8,"Saut":4.8,"Barres asymétriques":3.7}},{"lastname":"DAHAB","firstname":"Hanna-lina","club":"ETOILE GYMNIQUE DE ROBINSON","city":"LE PLESSIS ROBINSON","team":"Equipe 1","total":19.768,"scores":{"Poutre":5.167,"Sol":4.534,"Saut":5,"Barres asymétriques":5.067}},{"lastname":"SULATSKOVA","firstname":"Anna","club":"ETOILE GYMNIQUE DE ROBINSON","city":"LE PLESSIS ROBINSON","team":"Equipe 1","total":19.535,"scores":{"Poutre":5.567,"Saut":4.367,"Sol":4.667,"Barres asymétriques":4.934}},{"lastname":"DRARENI","firstname":"Lili rose","club":"CLUB OLYMPIQUE MULTISPORTS BAGNEUX","city":"BAGNEUX","team":"Equipe 1","total":19.502,"scores":{"Saut":5.734,"Barres asymétriques":3.534,"Poutre":4.967,"Sol":5.267}},{"lastname":"ZINGAPAN","firstname":"Aliyah","club":"STADE MULTISPORTS DE MONTROUGE - SECTION GYMNASTIQUE ARTISTIQUE","city":"MONTROUGE","team":"Equipe 1","total":19.402,"scores":{"Sol":5.767,"Poutre":4.667,"Barres asymétriques":3.534,"Saut":5.434}},{"lastname":"FOULON-FOUCHER","firstname":"Méline","club":"BOIS COLOMBES SPORTS","city":"BOIS COLOMBES","team":"Equipe 2","total":19.101,"scores":{"Poutre":4.667,"Barres asymétriques":3.867,"Sol":5.3,"Saut":5.267}},{"lastname":"SYNN","firstname":"Emma","club":"SOCIETE MUNICIPALE PUTEAUX","city":"PUTEAUX","team":"Equipe 1","total":19.035,"scores":{"Saut":4.834,"Barres asymétriques":4.3,"Poutre":6.134,"Sol":3.767}},{"lastname":"CELESTIN URBAIN","firstname":"Charlotte","club":"LEVALLOIS SPORTING CLUB - SECTION GYMNASTIQUE ARTISTIQUE","city":"LEVALLOIS","team":"Equipe 1","total":18.968,"scores":{"Saut":5.367,"Barres asymétriques":3.934,"Poutre":4.067,"Sol":5.6}},{"lastname":"BENAINOUS","firstname":"Rose","club":"LEVALLOIS SPORTING CLUB - SECTION GYMNASTIQUE ARTISTIQUE","city":"LEVALLOIS","team":"Equipe 1","total":18.635,"scores":{"Barres asymétriques":2.767,"Saut":5.134,"Poutre":5.334,"Sol":5.4}},{"lastname":"DERLY","firstname":"Blanche","club":"BOIS COLOMBES SPORTS","city":"BOIS COLOMBES","team":"Equipe 1","total":18.601,"scores":{"Sol":4.3,"Saut":4.334,"Barres asymétriques":4.1,"Poutre":5.867}},{"lastname":"HOUSSAN","firstname":"Celia","club":"LEVALLOIS SPORTING CLUB - SECTION GYMNASTIQUE ARTISTIQUE","city":"LEVALLOIS","team":"Equipe 1","total":18.435,"scores":{"Saut":4.167,"Barres asymétriques":3.367,"Poutre":5.334,"Sol":5.567}},{"lastname":"LASSALLE","firstname":"Luan","club":"BOIS COLOMBES SPORTS","city":"BOIS COLOMBES","team":"Equipe 2","total":18.401,"scores":{"Poutre":5.267,"Barres asymétriques":2.8,"Sol":5.4,"Saut":4.934}},{"lastname":"OUHAMMOU","firstname":"MANEL","club":"AMICALE DE VILLENEUVE LA GARENNE - COURS MUNICIPAL DE GYMNASTIQUE DE VILLENEUVE","city":"VILLENEUVE LA GARENNE","team":"Equipe 1","total":17.568,"scores":{"Poutre":4.767,"Sol":5.334,"Saut":4.267,"Barres asymétriques":3.2}},{"lastname":"FODIL","firstname":"Léna","club":"ETOILE GYMNIQUE DE ROBINSON","city":"LE PLESSIS ROBINSON","team":"Equipe 2","total":17.301,"scores":{"Sol":4.767,"Saut":3.9,"Poutre":4.734,"Barres asymétriques":3.9}},{"lastname":"CORMIER","firstname":"Iliana","club":"ETOILE GYMNIQUE DE ROBINSON","city":"LE PLESSIS ROBINSON","team":"Equipe 1","total":17.202,"scores":{"Poutre":5.267,"Sol":3.367,"Saut":4.634,"Barres asymétriques":3.934}},{"lastname":"IBANEZ","firstname":"Chloé","club":"BOIS COLOMBES SPORTS","city":"BOIS COLOMBES","team":"Equipe 1","total":17.168,"scores":{"Saut":4.2,"Sol":3.567,"Barres asymétriques":4.134,"Poutre":5.267}},{"lastname":"LASSERRE","firstname":"Lily","club":"AMICALE DE VILLENEUVE LA GARENNE - COURS MUNICIPAL DE GYMNASTIQUE DE VILLENEUVE","city":"VILLENEUVE LA GARENNE","team":"Equipe 1","total":17.135,"scores":{"Poutre":4.234,"Sol":4.434,"Saut":4.5,"Barres asymétriques":3.967}},{"lastname":"ZEMZEMI","firstname":"Wiem","club":"BOIS COLOMBES SPORTS","city":"BOIS COLOMBES","team":"Equipe 2","total":17.067,"scores":{"Barres asymétriques":2.6,"Poutre":4.2,"Sol":5.267,"Saut":5}},{"lastname":"BABA ARBI","firstname":"Jannah","club":"BOIS COLOMBES SPORTS","city":"BOIS COLOMBES","team":"Equipe 1","total":16.935,"scores":{"Saut":4.834,"Sol":3.834,"Barres asymétriques":3.367,"Poutre":4.9}},{"lastname":"GOSSARD","firstname":"Siloe","club":"BOIS COLOMBES SPORTS","city":"BOIS COLOMBES","team":"Equipe 1","total":15.702,"scores":{"Saut":4.034,"Barres asymétriques":3.534,"Sol":4.467,"Poutre":3.667}},{"lastname":"BOULLE","firstname":"Julia","club":"SOCIETE MUNICIPALE PUTEAUX","city":"PUTEAUX","team":"Equipe 1","total":15.401,"scores":{"Saut":5.234,"Barres asymétriques":3.667,"Poutre":1.6,"Sol":4.9}},{"lastname":"PONCET LANGLOIS","firstname":"TARA","club":"ETOILE GYMNIQUE DE ROBINSON","city":"LE PLESSIS ROBINSON","team":"Equipe 2","total":15.301,"scores":{"Sol":4.4,"Saut":3.667,"Barres asymétriques":4.134,"Poutre":3.1}},{"lastname":"DE GRAZIA","firstname":"Eléonore","club":"SOCIETE MUNICIPALE PUTEAUX","city":"PUTEAUX","team":"Equipe 1","total":15.168,"scores":{"Barres asymétriques":4.967,"Poutre":5.034,"Sol":5.167,"Saut":0}},{"lastname":"PORCHER ALVES","firstname":"MALIA","club":"AMICALE DE VILLENEUVE LA GARENNE - COURS MUNICIPAL DE GYMNASTIQUE DE VILLENEUVE","city":"VILLENEUVE LA GARENNE","team":"Equipe 1","total":14.702,"scores":{"Poutre":3.734,"Sol":4.334,"Saut":3.767,"Barres asymétriques":2.867}},{"lastname":"MONTOUTE","firstname":"Romy","club":"BOIS COLOMBES SPORTS","city":"BOIS COLOMBES","team":"Equipe 1","total":13.135,"scores":{"Sol":4.467,"Saut":4.034,"Barres asymétriques":2.8,"Poutre":1.834}},{"lastname":"ABBY","firstname":"Elina Miensa","club":"ETOILE GYMNIQUE DE ROBINSON","city":"LE PLESSIS ROBINSON","team":"Equipe 2","total":12.901,"scores":{"Sol":3.334,"Saut":3.9,"Poutre":2.1,"Barres asymétriques":3.567}},{"lastname":"BAKIRAS","firstname":"Eva","club":"ETOILE GYMNIQUE DE ROBINSON","city":"LE PLESSIS ROBINSON","team":"Equipe 2","total":10.701,"scores":{"Sol":3.567,"Saut":3.5,"Barres asymétriques":2.067,"Poutre":1.567}},{"lastname":"SANCET","firstname":"MADDY","club":"ETOILE GYMNIQUE DE ROBINSON","city":"LE PLESSIS ROBINSON","team":"Equipe 2","total":10.335,"scores":{"Sol":3.667,"Saut":3.667,"Barres asymétriques":2.634,"Poutre":0.367}}],"teams":[{"key":"STADE MULTISPORTS DE MONTROUGE - SECTION GYMNASTIQUE ARTISTIQUE|Equipe 1","club":"STADE MULTISPORTS DE MONTROUGE - SECTION GYMNASTIQUE ARTISTIQUE","city":"MONTROUGE","label":"Equipe 1","total":65.237},{"key":"SOCIETE MUNICIPALE PUTEAUX|Equipe 1","club":"SOCIETE MUNICIPALE PUTEAUX","city":"PUTEAUX","label":"Equipe 1","total":64.105},{"key":"CLUB OLYMPIQUE MULTISPORTS BAGNEUX|Equipe 1","club":"CLUB OLYMPIQUE MULTISPORTS BAGNEUX","city":"BAGNEUX","label":"Equipe 1","total":62.771},{"key":"LEVALLOIS SPORTING CLUB - SECTION GYMNASTIQUE ARTISTIQUE|Equipe 1","club":"LEVALLOIS SPORTING CLUB - SECTION GYMNASTIQUE ARTISTIQUE","city":"LEVALLOIS","label":"Equipe 1","total":61.338},{"key":"ETOILE GYMNIQUE DE ROBINSON|Equipe 1","club":"ETOILE GYMNIQUE DE ROBINSON","city":"LE PLESSIS ROBINSON","label":"Equipe 1","total":60.572},{"key":"BOIS COLOMBES SPORTS|Equipe 2","club":"BOIS COLOMBES SPORTS","city":"BOIS COLOMBES","label":"Equipe 2","total":58.27},{"key":"AMICALE DE VILLENEUVE LA GARENNE - COURS MUNICIPAL DE GYMNASTIQUE DE VILLENEUVE|Equipe 1","club":"AMICALE DE VILLENEUVE LA GARENNE - COURS MUNICIPAL DE GYMNASTIQUE DE VILLENEUVE","city":"VILLENEUVE LA GARENNE","label":"Equipe 1","total":54.57},{"key":"BOIS COLOMBES SPORTS|Equipe 1","club":"BOIS COLOMBES SPORTS","city":"BOIS COLOMBES","label":"Equipe 1","total":54.404},{"key":"ETOILE GYMNIQUE DE ROBINSON|Equipe 2","club":"ETOILE GYMNIQUE DE ROBINSON","city":"LE PLESSIS ROBINSON","label":"Equipe 2","total":45.836}]},{"code":"D0921072.56234.D1","label":"Trophée ID 9-11 ans","entityType":"EQU","apparatus":["Saut","Barres asymétriques","Poutre","Sol"],"gymnasts":[{"lastname":"CUSENZA","firstname":"Juliette","club":"TOURISTES DE SURESNES","city":"SURESNES","team":"Equipe 1","total":21.569,"scores":{"Saut":4.934,"Barres asymétriques":5.267,"Poutre":5.934,"Sol":5.434}},{"lastname":"DELAG","firstname":"Theana","club":"OLYMPIC GARENNOIS GYMNASTIQUE","city":"LA GARENNE-COLOMBES","team":"Equipe 1","total":21.567,"scores":{"Poutre":5.5,"Sol":5.867,"Saut":5.8,"Barres asymétriques":4.4}},{"lastname":"AIT BOULMAL-PEREIRA","firstname":"Shaima","club":"TOURISTES DE SURESNES","city":"SURESNES","team":"Equipe 1","total":20.934,"scores":{"Saut":5.7,"Barres asymétriques":5.2,"Poutre":4.367,"Sol":5.667}},{"lastname":"TADJER","firstname":"Chaimaa","club":"BOIS COLOMBES SPORTS","city":"BOIS COLOMBES","team":"Equipe 1","total":20.668,"scores":{"Barres asymétriques":4.134,"Poutre":5.6,"Sol":5.4,"Saut":5.534}},{"lastname":"LE STRAT","firstname":"Jeanne","club":"LEVALLOIS SPORTING CLUB - SECTION GYMNASTIQUE ARTISTIQUE","city":"LEVALLOIS","team":"Equipe 1","total":20.534,"scores":{"Saut":4.5,"Barres asymétriques":4.967,"Poutre":5.6,"Sol":5.467}},{"lastname":"SLAHDJI","firstname":"Léna","club":"OLYMPIC GARENNOIS GYMNASTIQUE","city":"LA GARENNE-COLOMBES","team":"Equipe 1","total":20.234,"scores":{"Poutre":5.567,"Sol":5.3,"Saut":5.4,"Barres asymétriques":3.967}},{"lastname":"BEN BOUZID","firstname":"Yasmine","club":"TOURISTES DE SURESNES","city":"SURESNES","team":"Equipe 1","total":20.168,"scores":{"Saut":5.8,"Barres asymétriques":4.267,"Poutre":5.734,"Sol":4.367}},{"lastname":"MATIGNON","firstname":"Alix","club":"LEVALLOIS SPORTING CLUB - SECTION GYMNASTIQUE ARTISTIQUE","city":"LEVALLOIS","team":"Equipe 1","total":20.167,"scores":{"Saut":4.8,"Barres asymétriques":4.967,"Poutre":5.5,"Sol":4.9}},{"lastname":"SENELLART","firstname":"Victoire","club":"OLYMPIC GARENNOIS GYMNASTIQUE","city":"LA GARENNE-COLOMBES","team":"Equipe 1","total":20.068,"scores":{"Poutre":5.267,"Sol":5.334,"Saut":4.8,"Barres asymétriques":4.667}},{"lastname":"GLORION","firstname":"Pénélope","club":"LOISIRS ET CULTURE DES JEUNES - VAUCRESSON","city":"VAUCRESSON","team":"Equipe 1","total":20.035,"scores":{"Saut":4.234,"Barres asymétriques":5.467,"Sol":5.2,"Poutre":5.134}},{"lastname":"BASTARD DE CRISNAY","firstname":"Elisa","club":"UNION ATHLETIQUE ET SPORTIVE SAINT CLOUD","city":"SAINT CLOUD","team":"Equipe 2","total":20.002,"scores":{"Poutre":4.934,"Sol":4.8,"Saut":4.934,"Barres asymétriques":5.334}},{"lastname":"MOREL","firstname":"Margaux","club":"UNION ATHLETIQUE ET SPORTIVE SAINT CLOUD","city":"SAINT CLOUD","team":"Equipe 2","total":19.934,"scores":{"Poutre":5.9,"Sol":5.067,"Saut":3.9,"Barres asymétriques":5.067}},{"lastname":"MENDES","firstname":"Anna","club":"RUEIL ATHLETIC CLUB GYM. ART.","city":"RUEIL MALMAISON","team":"Equipe 1","total":19.768,"scores":{"Barres asymétriques":3.534,"Saut":5.234,"Poutre":5.4,"Sol":5.6}},{"lastname":"BENIZRI PRESBURGER","firstname":"June","club":"RUEIL ATHLETIC CLUB GYM. ART.","city":"RUEIL MALMAISON","team":"Equipe 1","total":19.635,"scores":{"Barres asymétriques":5.9,"Saut":4.434,"Poutre":5.067,"Sol":4.234}},{"lastname":"RAGOT","firstname":"Emma","club":"TOURISTES DE SURESNES","city":"SURESNES","team":"Equipe 1","total":19.534,"scores":{"Saut":4.5,"Barres asymétriques":4.8,"Poutre":5,"Sol":5.234}},{"lastname":"BINET","firstname":"Alix","club":"UNION ATHLETIQUE ET SPORTIVE SAINT CLOUD","city":"SAINT CLOUD","team":"Equipe 2","total":19.501,"scores":{"Poutre":3.367,"Sol":5.2,"Saut":5.667,"Barres asymétriques":5.267}},{"lastname":"SION RANCANO\t\t","firstname":"Elia","club":"LEVALLOIS SPORTING CLUB - SECTION GYMNASTIQUE ARTISTIQUE","city":"LEVALLOIS","team":"Equipe 1","total":19.468,"scores":{"Saut":4.934,"Barres asymétriques":5.234,"Poutre":3.5,"Sol":5.8}},{"lastname":"STERNBERG","firstname":"Romane","club":"LEVALLOIS SPORTING CLUB - SECTION GYMNASTIQUE ARTISTIQUE","city":"LEVALLOIS","team":"Equipe 1","total":19.468,"scores":{"Saut":5,"Barres asymétriques":5.134,"Poutre":5.734,"Sol":3.6}},{"lastname":"SURVILLE","firstname":"Mila","club":"TOURISTES DE SURESNES","city":"SURESNES","team":"Equipe 1","total":19.435,"scores":{"Saut":5.2,"Barres asymétriques":4.767,"Poutre":5.634,"Sol":3.834}},{"lastname":"QUEYROY","firstname":"Charline","club":"RUEIL ATHLETIC CLUB GYM. ART.","city":"RUEIL MALMAISON","team":"Equipe 1","total":19.102,"scores":{"Barres asymétriques":4.6,"Saut":4.834,"Poutre":5.434,"Sol":4.234}},{"lastname":"BEAUVILLAIN ","firstname":"Camille","club":"RUEIL ATHLETIC CLUB GYM. ART.","city":"RUEIL MALMAISON","team":"Equipe 1","total":18.768,"scores":{"Barres asymétriques":3.767,"Saut":4.7,"Poutre":5.234,"Sol":5.067}},{"lastname":"MIGNY","firstname":"Clémence","club":"LOISIRS ET CULTURE DES JEUNES - VAUCRESSON","city":"VAUCRESSON","team":"Equipe 1","total":18.768,"scores":{"Barres asymétriques":4.767,"Saut":5.2,"Poutre":4.834,"Sol":3.967}},{"lastname":"BARDOU","firstname":"Daphné","club":"LOISIRS ET CULTURE DES JEUNES - VAUCRESSON","city":"VAUCRESSON","team":"Equipe 1","total":18.502,"scores":{"Saut":5.167,"Barres asymétriques":3.534,"Poutre":5.334,"Sol":4.467}},{"lastname":"VINCENS BOUGUEREAU","firstname":"Mahault","club":"BOIS COLOMBES SPORTS","city":"BOIS COLOMBES","team":"Equipe 1","total":18.501,"scores":{"Barres asymétriques":4.434,"Poutre":4.267,"Sol":5.1,"Saut":4.7}},{"lastname":"DECAVEL","firstname":"Léna","club":"OLYMPIC GARENNOIS GYMNASTIQUE","city":"LA GARENNE-COLOMBES","team":"Equipe 1","total":18.134,"scores":{"Poutre":4.267,"Sol":6.2,"Saut":5.267,"Barres asymétriques":2.4}},{"lastname":"ESCOBAR PINA","firstname":"Léana","club":"ETOILE GYMNIQUE DE ROBINSON","city":"LE PLESSIS ROBINSON","team":"Equipe 1","total":18.002,"scores":{"Sol":4.034,"Saut":4.234,"Barres asymétriques":4.334,"Poutre":5.4}},{"lastname":"SEVENOU","firstname":"Candice","club":"L'ELAN GYMNIQUE DE COURBEVOIE","city":"COURBEVOIE","team":"Equipe 1","total":17.968,"scores":{"Barres asymétriques":4.767,"Poutre":4.6,"Sol":3.667,"Saut":4.934}},{"lastname":"ALLIX","firstname":"Camille","club":"RUEIL ATHLETIC CLUB GYM. ART.","city":"RUEIL MALMAISON","team":"Equipe 1","total":17.602,"scores":{"Barres asymétriques":3.134,"Saut":4.434,"Poutre":5.7,"Sol":4.334}},{"lastname":"LASSALLE","firstname":"Lola","club":"BOIS COLOMBES SPORTS","city":"BOIS COLOMBES","team":"Equipe 2","total":17.468,"scores":{"Sol":3.8,"Saut":4.567,"Barres asymétriques":3.667,"Poutre":5.434}},{"lastname":"SAMMUT","firstname":"Gabriella","club":"L'ELAN GYMNIQUE DE COURBEVOIE","city":"COURBEVOIE","team":"Equipe 1","total":17.367,"scores":{"Barres asymétriques":3,"Poutre":5.067,"Sol":4.9,"Saut":4.4}},{"lastname":"WUHRLIN","firstname":"Andréa","club":"OLYMPIC GARENNOIS GYMNASTIQUE","city":"LA GARENNE-COLOMBES","team":"Equipe 1","total":17.235,"scores":{"Poutre":5.134,"Sol":3.967,"Saut":4.934,"Barres asymétriques":3.2}},{"lastname":"HASSANI","firstname":"Alya","club":"L'ELAN GYMNIQUE DE COURBEVOIE","city":"COURBEVOIE","team":"Equipe 1","total":16.567,"scores":{"Barres asymétriques":2.5,"Poutre":4.4,"Sol":4.467,"Saut":5.2}},{"lastname":"BARDOU","firstname":"Juliette","club":"LOISIRS ET CULTURE DES JEUNES - VAUCRESSON","city":"VAUCRESSON","team":"Equipe 1","total":16.469,"scores":{"Saut":4.334,"Barres asymétriques":2.334,"Sol":4.934,"Poutre":4.867}},{"lastname":"NGUYEN","firstname":"Linn","club":"L'ELAN GYMNIQUE DE COURBEVOIE","city":"COURBEVOIE","team":"Equipe 1","total":16.467,"scores":{"Barres asymétriques":3.467,"Poutre":4.1,"Sol":3.7,"Saut":5.2}},{"lastname":"MARION DECLERCK","firstname":"ALICE","club":"ETOILE GYMNIQUE DE ROBINSON","city":"LE PLESSIS ROBINSON","team":"Equipe 1","total":16.268,"scores":{"Sol":3.1,"Saut":4.267,"Poutre":4.534,"Barres asymétriques":4.367}},{"lastname":"COSTA-PERRIN","firstname":"Juliana","club":"BOIS COLOMBES SPORTS","city":"BOIS COLOMBES","team":"Equipe 2","total":16.167,"scores":{"Sol":4.067,"Saut":4.6,"Barres asymétriques":2.7,"Poutre":4.8}},{"lastname":"REMOLEUR","firstname":"Nina","club":"BOIS COLOMBES SPORTS","city":"BOIS COLOMBES","team":"Equipe 2","total":16.134,"scores":{"Sol":4.2,"Saut":4.834,"Barres asymétriques":1.8,"Poutre":5.3}},{"lastname":"VERDOL FUR PLEUX","firstname":"Sofia","club":"ETOILE GYMNIQUE DE ROBINSON","city":"LE PLESSIS ROBINSON","team":"Equipe 1","total":15.735,"scores":{"Sol":3.167,"Saut":4.667,"Poutre":3.834,"Barres asymétriques":4.067}},{"lastname":"MANTEI","firstname":"Margaux","club":"BOIS COLOMBES SPORTS","city":"BOIS COLOMBES","team":"Equipe 2","total":15.635,"scores":{"Sol":4.034,"Saut":4.734,"Barres asymétriques":2.767,"Poutre":4.1}},{"lastname":"CANTAREL","firstname":"Margaux","club":"BOIS COLOMBES SPORTS","city":"BOIS COLOMBES","team":"Equipe 1","total":15.101,"scores":{"Poutre":2.534,"Barres asymétriques":4.067,"Sol":3.7,"Saut":4.8}},{"lastname":"MACARON","firstname":"SARAH","club":"L'ELAN GYMNIQUE DE COURBEVOIE","city":"COURBEVOIE","team":"Equipe 1","total":13.501,"scores":{"Barres asymétriques":0.634,"Poutre":4,"Sol":4.367,"Saut":4.5}},{"lastname":"BEUTIER","firstname":"Coline","club":"LOISIRS ET CULTURE DES JEUNES - VAUCRESSON","city":"VAUCRESSON","team":"Equipe 1","total":13.302,"scores":{"Saut":4.434,"Barres asymétriques":1.967,"Poutre":3.834,"Sol":3.067}},{"lastname":"ELISSALT","firstname":"Karla","club":"BOIS COLOMBES SPORTS","city":"BOIS COLOMBES","team":"Equipe 2","total":12.768,"scores":{"Sol":1.667,"Saut":4.534,"Barres asymétriques":2.3,"Poutre":4.267}},{"lastname":"BOUCHEREAU","firstname":"Anna","club":"ETOILE GYMNIQUE DE ROBINSON","city":"LE PLESSIS ROBINSON","team":"Equipe 1","total":11.135,"scores":{"Saut":4.234,"Poutre":3.534,"Barres asymétriques":3.367,"Sol":0}},{"lastname":"CLÉNET GLANC","firstname":"Estelle","club":"ETOILE GYMNIQUE DE ROBINSON","city":"LE PLESSIS ROBINSON","team":"Equipe 1","total":8.034,"scores":{"Sol":3.6,"Barres asymétriques":3.234,"Poutre":1.2,"Saut":0}}],"teams":[{"key":"TOURISTES DE SURESNES|Equipe 1","club":"TOURISTES DE SURESNES","city":"SURESNES","label":"Equipe 1","total":65.604},{"key":"OLYMPIC GARENNOIS GYMNASTIQUE|Equipe 1","club":"OLYMPIC GARENNOIS GYMNASTIQUE","city":"LA GARENNE-COLOMBES","label":"Equipe 1","total":63.236},{"key":"LEVALLOIS SPORTING CLUB - SECTION GYMNASTIQUE ARTISTIQUE|Equipe 1","club":"LEVALLOIS SPORTING CLUB - SECTION GYMNASTIQUE ARTISTIQUE","city":"LEVALLOIS","label":"Equipe 1","total":63.07},{"key":"RUEIL ATHLETIC CLUB GYM. ART.|Equipe 1","club":"RUEIL ATHLETIC CLUB GYM. ART.","city":"RUEIL MALMAISON","label":"Equipe 1","total":60.57},{"key":"UNION ATHLETIQUE ET SPORTIVE SAINT CLOUD|Equipe 2","club":"UNION ATHLETIQUE ET SPORTIVE SAINT CLOUD","city":"SAINT CLOUD","label":"Equipe 2","total":59.437},{"key":"LOISIRS ET CULTURE DES JEUNES - VAUCRESSON|Equipe 1","club":"LOISIRS ET CULTURE DES JEUNES - VAUCRESSON","city":"VAUCRESSON","label":"Equipe 1","total":58.505},{"key":"L'ELAN GYMNIQUE DE COURBEVOIE|Equipe 1","club":"L'ELAN GYMNIQUE DE COURBEVOIE","city":"COURBEVOIE","label":"Equipe 1","total":54.369},{"key":"BOIS COLOMBES SPORTS|Equipe 1","club":"BOIS COLOMBES SPORTS","city":"BOIS COLOMBES","label":"Equipe 1","total":54.27},{"key":"BOIS COLOMBES SPORTS|Equipe 2","club":"BOIS COLOMBES SPORTS","city":"BOIS COLOMBES","label":"Equipe 2","total":51.137},{"key":"ETOILE GYMNIQUE DE ROBINSON|Equipe 1","club":"ETOILE GYMNIQUE DE ROBINSON","city":"LE PLESSIS ROBINSON","label":"Equipe 1","total":50.505}]}];
+const CLUB_COLORS = {"AMICALE DE VILLENEUVE LA GARENNE - COURS MUNICIPAL DE GYMNASTIQUE DE VILLENEUVE":"#2d6cdf","ASSOCIATION DE LOISIRS CULTURELLE ET EDUCATIVE ANTONY":"#e74c3c","BOIS COLOMBES SPORTS":"#2ecc71","CLAMART GYM. 92":"#f39c12","CLUB OLYMPIQUE MULTISPORTS BAGNEUX":"#9b59b6","ENTENTE SPORTIVE DE NANTERRE":"#1abc9c","ETOILE GYMNIQUE DE ROBINSON":"#e67e22","JEUNE SEVRIENNE":"#3498db","L'ELAN GYMNIQUE DE COURBEVOIE":"#e84393","LA VAILLANTE CLICHY":"#00b894","LEVALLOIS SPORTING CLUB - SECTION GYMNASTIQUE ARTISTIQUE":"#6c5ce7","LOISIRS ET CULTURE DES JEUNES - VAUCRESSON":"#fd79a8","OLYMPIC GARENNOIS GYMNASTIQUE":"#636e72","RUEIL ATHLETIC CLUB GYM. ART.":"#d63031","SOCIETE MUNICIPALE PUTEAUX":"#0984e3","STADE MULTISPORTS DE MONTROUGE - SECTION GYMNASTIQUE ARTISTIQUE":"#00cec9","TOURISTES DE SURESNES":"#fdcb6e","UNION ATHLETIQUE ET SPORTIVE SAINT CLOUD":"#a29bfe"};
+const tooltip = document.getElementById('tooltip');
+
+function showTT(e, html) {
+  tooltip.innerHTML = html;
+  tooltip.style.display = 'block';
+  tooltip.style.left = Math.min(e.clientX + 12, window.innerWidth - 260) + 'px';
+  tooltip.style.top = (e.clientY - 8) + 'px';
+}
+function hideTT() { tooltip.style.display = 'none'; }
+
+function pct(v, min, max) { return ((v - min) / (max - min)) * 100; }
+
+// Category tabs
+document.querySelectorAll('.cat-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.cat-tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.cat-content').forEach(c => c.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById('cat' + tab.dataset.cat).classList.add('active');
+  });
+});
+
+// Sub tabs
+document.querySelectorAll('.sub-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    const parent = tab.parentElement;
+    parent.querySelectorAll('.sub-tab').forEach(t => t.classList.remove('active'));
+    const catContent = parent.parentElement;
+    catContent.querySelectorAll('.sub-content').forEach(c => c.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById(tab.dataset.sub).classList.add('active');
+  });
+});
+
+// Initialize each category
+CATEGORIES.forEach((cat, ci) => {
+  const catId = 'cat' + ci;
+  const data = cat.gymnasts;
+  const apps = cat.apparatus;
+  const appMax = {};
+  apps.forEach(a => { appMax[a] = Math.max(...data.map(g => g.scores[a] || 0)); });
+  const totalMax = Math.max(...data.map(g => g.total));
+  const clubs = [...new Set(data.map(g => g.club))].sort();
+
+  let sortCol = 'total', sortDir = 'desc', searchText = '', clubFilter = '';
+  let activeClubViz = null;
+
+  // Stats
+  function updateStats(filtered) {
+    const el = document.getElementById(catId + '-stats');
+    const avg = filtered.length ? filtered.reduce((s, g) => s + g.total, 0) / filtered.length : 0;
+    const best = filtered.length ? Math.max(...filtered.map(g => g.total)) : 0;
+    el.innerHTML = `<div class="stat-card"><div class="val">${filtered.length}</div><div class="lbl">Gymnastes</div></div>
+      <div class="stat-card"><div class="val">${best.toFixed(3)}</div><div class="lbl">Meilleur</div></div>
+      <div class="stat-card"><div class="val">${avg.toFixed(3)}</div><div class="lbl">Moyenne</div></div>
+      <div class="stat-card"><div class="val">${cat.teams.length}</div><div class="lbl">Equipes</div></div>`;
+  }
+
+  function getVal(g, col) {
+    if (col === 'rank' || col === 'total') return g.total;
+    if (col === 'lastname') return g.lastname;
+    if (col === 'firstname') return g.firstname;
+    if (col === 'club') return g.club;
+    return g.scores[col] || 0;
+  }
+
+  function renderTable() {
+    let filtered = data.filter(g => {
+      if (clubFilter && g.club !== clubFilter) return false;
+      if (searchText) {
+        const s = searchText.toLowerCase();
+        if (!(g.lastname.toLowerCase().includes(s) || g.firstname.toLowerCase().includes(s) || g.club.toLowerCase().includes(s))) return false;
+      }
+      return true;
+    });
+    filtered.sort((a, b) => {
+      let va = getVal(a, sortCol), vb = getVal(b, sortCol);
+      if (typeof va === 'string') return sortDir === 'asc' ? va.localeCompare(vb) : vb.localeCompare(va);
+      return sortDir === 'asc' ? va - vb : vb - va;
+    });
+    let rank = 1;
+    filtered.forEach((g, i) => {
+      if (i > 0 && getVal(filtered[i-1], sortCol) !== getVal(g, sortCol)) rank = i + 1;
+      g._rank = rank;
+    });
+    updateStats(filtered);
+    const medals = { 1: '🥇', 2: '🥈', 3: '🥉' };
+    const tbody = document.getElementById(catId + '-tbody');
+    tbody.innerHTML = filtered.map(g => `<tr>
+      <td class="rank">${medals[g._rank] || g._rank}</td>
+      <td><strong>${g.lastname}</strong></td><td>${g.firstname}</td><td>${g.club}</td>
+      ${apps.map(a => { const v = g.scores[a] || 0; return `<td class="num bar-cell"><div class="bar" style="width:${(v/appMax[a])*100}%"></div><span>${v.toFixed(3)}</span></td>`; }).join('')}
+      <td class="num total bar-cell"><div class="bar" style="width:${(g.total/totalMax)*100}%;background:rgba(45,108,223,0.12)"></div><span>${g.total.toFixed(3)}</span></td>
+    </tr>`).join('');
+    document.querySelectorAll(`th[data-sort="${catId}"]`).forEach(th => {
+      th.classList.remove('sorted-asc', 'sorted-desc');
+      if (th.dataset.col === sortCol) th.classList.add(sortDir === 'asc' ? 'sorted-asc' : 'sorted-desc');
+    });
+  }
+
+  document.querySelectorAll(`th[data-sort="${catId}"]`).forEach(th => {
+    th.addEventListener('click', () => {
+      const col = th.dataset.col;
+      if (sortCol === col) sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+      else { sortCol = col; sortDir = ['lastname','firstname','club'].includes(col) ? 'asc' : 'desc'; }
+      renderTable();
+    });
+  });
+  const searchEl = document.querySelector(`[data-search="${catId}"]`);
+  const filterEl = document.querySelector(`[data-filter-club="${catId}"]`);
+  if (searchEl) searchEl.addEventListener('input', e => { searchText = e.target.value; renderTable(); });
+  if (filterEl) filterEl.addEventListener('change', e => { clubFilter = e.target.value; renderTable(); });
+  const resetEl = document.querySelector(`[data-reset="${catId}"]`);
+  if (resetEl) resetEl.addEventListener('click', () => {
+    searchText = ''; clubFilter = ''; sortCol = 'total'; sortDir = 'desc';
+    if (searchEl) searchEl.value = '';
+    if (filterEl) filterEl.value = '';
+    renderTable();
+  });
+
+  // Visualization - Total timeline
+  function renderViz() {
+    const sorted = [...data].sort((a, b) => b.total - a.total);
+    const min = Math.floor(sorted[sorted.length-1].total);
+    const max = Math.ceil(sorted[0].total);
+    const container = document.getElementById(catId + '-timeline');
+    container.innerHTML = '';
+    sorted.forEach((g, i) => {
+      const x = pct(g.total, min, max);
+      const dot = document.createElement('div');
+      dot.className = 'tl-dot';
+      dot.style.cssText = `left:${x}%;top:50%;background:${CLUB_COLORS[g.club]||'#888'}`;
+      if (activeClubViz && g.club !== activeClubViz) dot.style.opacity = '0.12';
+      const rank = i + 1;
+      const gap = i > 0 ? (sorted[i-1].total - g.total).toFixed(3) : null;
+      dot.addEventListener('mouseenter', e => {
+        let h = `<div style="font-weight:700">${g.firstname} ${g.lastname}</div><div style="color:#aab;font-size:0.7rem">${g.club}</div><div style="color:#7bf;font-weight:700;margin-top:3px">Total: ${g.total.toFixed(3)}</div><div style="color:#fc6;font-size:0.7rem">Position: ${rank}</div>`;
+        if (gap) h += `<div style="color:#f99;font-size:0.7rem">-${gap} vs précédente</div>`;
+        showTT(e, h);
+      });
+      dot.addEventListener('mousemove', e => { tooltip.style.left = Math.min(e.clientX+12,window.innerWidth-260)+'px'; tooltip.style.top=(e.clientY-8)+'px'; });
+      dot.addEventListener('mouseleave', hideTT);
+      container.appendChild(dot);
+    });
+    // Axis
+    const axisEl = document.getElementById(catId + '-axis');
+    axisEl.innerHTML = '';
+    for (let v = Math.ceil(min); v <= Math.floor(max); v++) {
+      const x = pct(v, min, max);
+      axisEl.innerHTML += `<div class="tl-tick" style="left:${x}%"></div><div class="tl-tick-label" style="left:${x}%">${v}</div>`;
+    }
+
+    // Per-apparatus lanes
+    let gMin = Infinity, gMax = -Infinity;
+    data.forEach(g => apps.forEach(a => { gMin = Math.min(gMin, g.scores[a]||0); gMax = Math.max(gMax, g.scores[a]||0); }));
+    gMin = Math.floor(gMin); gMax = Math.ceil(gMax);
+    apps.forEach(a => {
+      const track = document.getElementById(catId + '-lane-' + a.replace(/\s+/g, '_'));
+      if (!track) return;
+      track.innerHTML = '';
+      const s2 = [...data].sort((x, y) => (y.scores[a]||0) - (x.scores[a]||0));
+      s2.forEach((g, i) => {
+        const v = g.scores[a] || 0;
+        const x = pct(v, gMin, gMax);
+        const dot = document.createElement('div');
+        dot.className = 'tl-dot';
+        dot.style.cssText = `left:${x}%;background:${CLUB_COLORS[g.club]||'#888'}`;
+        if (activeClubViz && g.club !== activeClubViz) dot.style.opacity = '0.12';
+        dot.addEventListener('mouseenter', e => showTT(e, `<div style="font-weight:700">${g.firstname} ${g.lastname}</div><div style="color:#aab;font-size:0.7rem">${g.club}</div><div style="color:#7bf;font-weight:700;margin-top:3px">${a}: ${v.toFixed(3)}</div><div style="color:#fc6;font-size:0.7rem">Rang ${a}: ${i+1}</div>`));
+        dot.addEventListener('mousemove', e => { tooltip.style.left = Math.min(e.clientX+12,window.innerWidth-260)+'px'; tooltip.style.top=(e.clientY-8)+'px'; });
+        dot.addEventListener('mouseleave', hideTT);
+        track.appendChild(dot);
+      });
+    });
+    const lanesAxis = document.getElementById(catId + '-lanes-axis');
+    if (lanesAxis) {
+      lanesAxis.innerHTML = '';
+      for (let v = Math.ceil(gMin); v <= Math.floor(gMax); v++) {
+        const x = pct(v, gMin, gMax);
+        lanesAxis.innerHTML += `<div class="tl-tick" style="left:${x}%"></div><div class="tl-tick-label" style="left:${x}%">${v}</div>`;
+      }
+    }
+
+    // Gaps table
+    const gaps = [];
+    for (let i = 1; i < sorted.length; i++) gaps.push({ i, gap: sorted[i-1].total - sorted[i].total, a: sorted[i-1], b: sorted[i] });
+    gaps.sort((a, b) => b.gap - a.gap);
+    const maxGap = gaps[0]?.gap || 1;
+    document.getElementById(catId + '-gaps').innerHTML = gaps.slice(0, 8).map(g => {
+      const color = g.gap > 1 ? '#e74c3c' : g.gap > 0.5 ? '#f39c12' : '#2ecc71';
+      return `<tr><td class="num">${g.i}-${g.i+1}</td><td><strong>${g.a.lastname}</strong> ${g.a.firstname}</td><td class="num">${g.a.total.toFixed(3)}</td><td><strong>${g.b.lastname}</strong> ${g.b.firstname}</td><td class="num">${g.b.total.toFixed(3)}</td><td class="num" style="font-weight:700;color:${color}">-${g.gap.toFixed(3)}</td><td><div class="gap-bar-bg"><div class="gap-bar-fill" style="width:${(g.gap/maxGap)*100}%;background:${color}"></div></div></td></tr>`;
+    }).join('');
+
+    // Legend
+    const legend = document.getElementById(catId + '-legend');
+    legend.innerHTML = '';
+    clubs.forEach(c => {
+      const item = document.createElement('div');
+      item.className = 'viz-legend-item' + (activeClubViz && activeClubViz !== c ? ' dimmed' : '');
+      item.innerHTML = `<div class="viz-legend-dot" style="background:${CLUB_COLORS[c]||'#888'}"></div>${c}`;
+      item.addEventListener('click', () => { activeClubViz = activeClubViz === c ? null : c; renderViz(); });
+      legend.appendChild(item);
+    });
+  }
+
+  // Team pivot
+  function renderTeamPivot() {
+    const teamMap = {};
+    data.forEach(g => {
+      const key = g.club + '|' + g.team;
+      if (!teamMap[key]) teamMap[key] = { club: g.club, team: g.team, members: [] };
+      teamMap[key].members.push(g);
+    });
+    let teams = Object.entries(teamMap).map(([key, t]) => {
+      t.members.sort((a, b) => b.total - a.total);
+      const official = cat.teams.find(tt => tt.club === t.club && tt.label === t.team);
+      const officialTotal = official ? official.total : t.members.slice(0, 3).reduce((s, g) => s + g.total, 0);
+      const avg = t.members.reduce((s, g) => s + g.total, 0) / t.members.length;
+      const best = t.members[0].total;
+      const worst = t.members[t.members.length - 1].total;
+      return { key, ...t, officialTotal, avg, best, worst, spread: best - worst };
+    });
+    teams.sort((a, b) => b.officialTotal - a.officialTotal);
+    const expanded = new Set();
+    const medals = { 0: '🥇', 1: '🥈', 2: '🥉' };
+
+    function build() {
+      const tbody = document.getElementById(catId + '-team-body');
+      let html = '';
+      teams.forEach((t, idx) => {
+        const isExp = expanded.has(t.key);
+        html += `<tr class="team-row ${isExp?'expanded':''}" data-tkey="${t.key}"><td class="rank">${medals[idx]||idx+1}</td><td><strong>${t.club}</strong> — ${t.team}</td><td class="num">${t.members.length}</td><td class="num total">${t.officialTotal.toFixed(3)}</td><td class="num">${t.avg.toFixed(3)}</td><td class="num">${t.best.toFixed(3)}</td><td class="num">${t.spread.toFixed(3)}</td></tr>`;
+        t.members.forEach((g, mi) => {
+          html += `<tr class="member-row ${isExp?'':'member-hidden'}" data-tparent="${t.key}"><td>${mi+1}</td><td>${mi<3?'⭐ ':''}<strong>${g.lastname}</strong> ${g.firstname}</td><td></td><td class="num" style="${mi<3?'font-weight:700':'color:#aaa'}">${g.total.toFixed(3)}</td><td class="num" style="font-size:0.7rem;color:#888">${apps.map(a => a.replace('Barres asymétriques','B').replace('Poutre','P').replace('Saut','S').replace('Sol','So').substring(0,2)+':'+((g.scores[a]||0).toFixed(1))).join(' ')}</td><td></td><td></td></tr>`;
+        });
+      });
+      tbody.innerHTML = html;
+      tbody.querySelectorAll('.team-row').forEach(row => {
+        row.addEventListener('click', () => { const k = row.dataset.tkey; if (expanded.has(k)) expanded.delete(k); else expanded.add(k); build(); });
+      });
+    }
+    build();
+
+    // Team viz
+    const allTotals = data.map(g => g.total);
+    const minI = Math.floor(Math.min(...allTotals));
+    const maxI = Math.ceil(Math.max(...allTotals));
+    const viz = document.getElementById(catId + '-team-viz');
+    let vhtml = '';
+    teams.forEach((t, idx) => {
+      const color = CLUB_COLORS[t.club] || '#888';
+      const left = pct(t.worst, minI, maxI);
+      const right = pct(t.best, minI, maxI);
+      vhtml += `<div class="team-bar-row"><div class="team-bar-label">${idx+1}. ${t.club} ${t.team}</div><div class="team-bar-track"><div class="team-bar-range" style="left:${left}%;width:${right-left}%;background:${color}"></div>`;
+      t.members.forEach(g => { vhtml += `<div class="team-bar-dot" style="left:${pct(g.total,minI,maxI)}%;background:${color}" title="${g.firstname} ${g.lastname}: ${g.total.toFixed(3)}"></div>`; });
+      vhtml += `</div><div class="team-bar-val">${t.officialTotal.toFixed(3)}</div></div>`;
+    });
+    vhtml += `<div class="team-bar-row"><div class="team-bar-label"></div><div style="flex:1;position:relative;height:18px">`;
+    for (let v = Math.ceil(minI); v <= Math.floor(maxI); v += 2) { vhtml += `<span style="position:absolute;left:${pct(v,minI,maxI)}%;transform:translateX(-50%);font-size:0.6rem;color:#aaa">${v}</span>`; }
+    vhtml += '</div><div class="team-bar-val"></div></div>';
+    viz.innerHTML = vhtml;
+  }
+
+  // Club pivot
+  function renderClubPivot() {
+    const clubMap = {};
+    data.forEach(g => { if (!clubMap[g.club]) clubMap[g.club] = []; clubMap[g.club].push(g); });
+    let rows = Object.entries(clubMap).map(([club, members]) => {
+      const avg = (fn) => members.reduce((s, g) => s + fn(g), 0) / members.length;
+      return { club, count: members.length, avgTotal: avg(g => g.total), best: Math.max(...members.map(g => g.total)), appAvg: apps.map(a => avg(g => g.scores[a] || 0)) };
+    });
+    rows.sort((a, b) => b.avgTotal - a.avgTotal);
+    document.getElementById(catId + '-club-body').innerHTML = rows.map(r => `<tr><td><strong>${r.club}</strong></td><td class="num">${r.count}</td><td class="num"><strong>${r.avgTotal.toFixed(3)}</strong></td><td class="num">${r.best.toFixed(3)}</td>${r.appAvg.map(v => `<td class="num">${v.toFixed(3)}</td>`).join('')}</tr>`).join('');
+  }
+
+  renderTable();
+  renderViz();
+  renderTeamPivot();
+  renderClubPivot();
+});
+</script>
+</body>
+</html>

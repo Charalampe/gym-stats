@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Résultats Gym LIVE - Compétition Départementale 92</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', system-ui, sans-serif; background: #f0f2f5; color: #1a1a2e; padding: 16px; }
+    h1 { text-align: center; font-size: 1.4rem; margin-bottom: 4px; }
+    .subtitle { text-align: center; color: #666; font-size: 0.85rem; margin-bottom: 8px; }
+
+    /* Live banner */
+    .live-bar {
+      display: flex; align-items: center; justify-content: center; gap: 16px;
+      background: #fff; border-radius: 10px; padding: 8px 16px; margin-bottom: 14px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08); font-size: 0.78rem; flex-wrap: wrap;
+    }
+    .live-dot { width: 10px; height: 10px; border-radius: 50%; background: #e74c3c; animation: pulse 1.5s infinite; }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+    .live-dot.ok { background: #2ecc71; }
+    .live-dot.stale { background: #f39c12; animation: none; }
+    .live-status { font-weight: 600; }
+    .live-time { color: #888; }
+    .live-btn {
+      padding: 4px 12px; background: #2d6cdf; color: #fff; border: none; border-radius: 5px;
+      cursor: pointer; font-size: 0.75rem; font-weight: 600;
+    }
+    .live-btn:hover { background: #1a5ab8; }
+    .live-btn:disabled { background: #aaa; cursor: wait; }
+    .live-countdown { color: #aaa; font-size: 0.72rem; font-variant-numeric: tabular-nums; }
+
+    /* Category selector */
+    .cat-tabs { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 14px; }
+    .cat-tab {
+      padding: 8px 16px; border: 2px solid #ddd; border-radius: 10px; cursor: pointer;
+      font-size: 0.8rem; font-weight: 600; color: #555; background: #fff; transition: all 0.2s; text-align: center;
+    }
+    .cat-tab:hover { border-color: #2d6cdf; color: #2d6cdf; }
+    .cat-tab.active { background: #1a1a2e; color: #fff; border-color: #1a1a2e; }
+    .cat-tab .cat-count { display: block; font-size: 0.7rem; font-weight: 400; opacity: 0.7; }
+    .cat-tab .cat-updated { display: block; font-size: 0.62rem; color: #2ecc71; }
+
+    .cat-content { display: none; }
+    .cat-content.active { display: block; }
+
+    /* Sub-tabs */
+    .sub-tabs { display: flex; gap: 4px; margin-bottom: 14px; justify-content: center; }
+    .sub-tab {
+      padding: 6px 16px; border: none; background: #e0e0e0; border-radius: 8px 8px 0 0;
+      cursor: pointer; font-size: 0.8rem; font-weight: 600; color: #555; transition: all 0.15s;
+    }
+    .sub-tab:hover { background: #d0d0d0; }
+    .sub-tab.active { background: #1a1a2e; color: #fff; }
+    .sub-content { display: none; }
+    .sub-content.active { display: block; }
+
+    .stats { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-bottom: 14px; }
+    .stat-card { background: #fff; border-radius: 10px; padding: 10px 16px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); text-align: center; min-width: 100px; }
+    .stat-card .val { font-size: 1.2rem; font-weight: 700; color: #2d6cdf; }
+    .stat-card .lbl { font-size: 0.7rem; color: #888; margin-top: 2px; }
+
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; margin-bottom: 12px; }
+    .controls label { font-size: 0.8rem; font-weight: 600; color: #444; }
+    .controls select, .controls input { padding: 5px 8px; border: 1px solid #ccc; border-radius: 6px; font-size: 0.8rem; background: #fff; }
+    .controls input { width: 180px; }
+    .reset-btn { padding: 5px 12px; background: #e74c3c; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-size: 0.75rem; }
+    .reset-btn:hover { background: #c0392b; }
+
+    .table-wrap { overflow-x: auto; background: #fff; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.07); margin-bottom: 16px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+    th { background: #1a1a2e; color: #fff; padding: 8px 10px; text-align: left; cursor: pointer; user-select: none; white-space: nowrap; }
+    th:hover { background: #2d2d4e; }
+    th .arrow { margin-left: 3px; font-size: 0.65rem; opacity: 0.5; }
+    th.sorted-asc .arrow::after { content: '▲'; }
+    th.sorted-desc .arrow::after { content: '▼'; }
+    th:not(.sorted-asc):not(.sorted-desc) .arrow::after { content: '⇅'; }
+    td { padding: 6px 10px; border-bottom: 1px solid #eee; white-space: nowrap; }
+    tr:hover td { background: #f5f8ff; }
+    td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    td.rank { text-align: center; font-weight: 700; color: #888; }
+    td.total { font-weight: 700; color: #2d6cdf; }
+    .bar-cell { position: relative; }
+    .bar-cell .bar { position: absolute; left: 0; top: 2px; bottom: 2px; background: rgba(45,108,223,0.08); border-radius: 3px; z-index: 0; }
+    .bar-cell span { position: relative; z-index: 1; }
+
+    /* New/changed score highlight */
+    @keyframes flash { 0% { background: #fff8dc; } 100% { background: transparent; } }
+    tr.updated td { animation: flash 3s ease-out; }
+
+    .team-row { cursor: pointer; }
+    .team-row:hover td { background: #f0f4ff; }
+    .team-row td:first-child::before { content: '▶ '; font-size: 0.65rem; color: #aaa; display: inline-block; }
+    .team-row.expanded td:first-child::before { content: '▼ '; color: #2d6cdf; }
+    .member-row td { background: #fafbfe; font-size: 0.75rem; color: #555; }
+    .member-row td:first-child { padding-left: 28px; }
+    .member-hidden { display: none; }
+
+    .viz-wrap { background: #fff; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.07); padding: 20px; margin-bottom: 16px; }
+    .viz-wrap h3 { font-size: 0.9rem; color: #1a1a2e; margin-bottom: 4px; }
+    .viz-hint { font-size: 0.72rem; color: #999; margin-bottom: 12px; }
+
+    .swim-lane { position: relative; margin-bottom: 6px; }
+    .swim-lane-label { font-size: 0.72rem; font-weight: 700; color: #555; width: 44px; text-align: right; position: absolute; left: 0; top: 50%; transform: translateY(-50%); }
+    .swim-lane-track { margin-left: 48px; margin-right: 48px; position: relative; height: 32px; background: linear-gradient(90deg, rgba(231,76,60,0.03), rgba(46,204,113,0.03)); border-radius: 5px; border-bottom: 1px solid #f0f0f0; }
+
+    .tl-dot {
+      position: absolute; width: 11px; height: 11px; border-radius: 50%; top: 50%;
+      transform: translate(-50%, -50%); cursor: pointer; border: 1.5px solid #fff;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.15); transition: transform 0.12s; z-index: 1;
+    }
+    .tl-dot:hover { transform: translate(-50%, -50%) scale(1.7); box-shadow: 0 2px 8px rgba(0,0,0,0.3); z-index: 100; }
+
+    .tl-axis { position: relative; height: 3px; background: #e0e0e0; border-radius: 2px; margin: 0 48px; }
+    .tl-tick { position: absolute; top: -5px; width: 1px; height: 13px; background: #ccc; }
+    .tl-tick-label { position: absolute; top: 12px; font-size: 0.65rem; color: #999; transform: translateX(-50%); }
+
+    .tl-tooltip {
+      display: none; position: fixed; background: #1a1a2e; color: #fff; padding: 8px 12px;
+      border-radius: 8px; font-size: 0.75rem; line-height: 1.4; pointer-events: none; z-index: 1000;
+      max-width: 250px; box-shadow: 0 4px 14px rgba(0,0,0,0.25);
+    }
+
+    .team-bar-row { display: flex; align-items: center; margin-bottom: 6px; gap: 6px; }
+    .team-bar-label { width: 180px; min-width: 180px; font-size: 0.72rem; text-align: right; color: #444; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .team-bar-track { flex: 1; height: 22px; background: #f0f0f0; border-radius: 5px; position: relative; }
+    .team-bar-range { position: absolute; top: 3px; bottom: 3px; border-radius: 3px; opacity: 0.35; }
+    .team-bar-dot { position: absolute; width: 7px; height: 7px; border-radius: 50%; top: 50%; transform: translate(-50%, -50%); border: 1px solid #fff; z-index: 2; }
+    .team-bar-val { width: 65px; min-width: 65px; font-size: 0.75rem; font-weight: 700; color: #2d6cdf; text-align: right; }
+
+    .viz-legend { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; justify-content: center; }
+    .viz-legend-item { display: flex; align-items: center; gap: 4px; font-size: 0.68rem; color: #555; cursor: pointer; padding: 2px 6px; border-radius: 10px; }
+    .viz-legend-item:hover { background: #f0f0f0; }
+    .viz-legend-item.dimmed { opacity: 0.25; }
+    .viz-legend-dot { width: 9px; height: 9px; border-radius: 50%; border: 1px solid rgba(0,0,0,0.12); }
+
+    .gap-bar-bg { background: #f0f0f0; border-radius: 3px; height: 12px; position: relative; }
+    .gap-bar-fill { height: 100%; border-radius: 3px; }
+
+    .loading { text-align: center; padding: 60px; color: #888; font-size: 1.1rem; }
+    .loading .spinner { display: inline-block; width: 30px; height: 30px; border: 3px solid #ddd; border-top-color: #2d6cdf; border-radius: 50%; animation: spin 0.8s linear infinite; margin-bottom: 12px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+
+<h1>Compétition Départementale 92 — GAF</h1>
+<p class="subtitle">Rueil-Malmaison · Saison 2026 · Fédérale B & Trophée ID</p>
+
+<div class="live-bar">
+  <div class="live-dot" id="live-dot"></div>
+  <span class="live-status" id="live-status">Connexion...</span>
+  <span class="live-time" id="live-time"></span>
+  <span class="live-countdown" id="live-countdown"></span>
+  <button class="live-btn" id="live-refresh" onclick="forceRefresh()">Actualiser</button>
+</div>
+
+<div id="app">
+  <div class="loading"><div class="spinner"></div><br>Chargement des résultats...</div>
+</div>
+
+<div class="tl-tooltip" id="tooltip"></div>
+
+<script>
+const API_BASE = window.location.origin;
+const MEDALS = { 1: '🥇', 2: '🥈', 3: '🥉' };
+const MEDALS0 = { 0: '🥇', 1: '🥈', 2: '🥉' };
+const COLOR_PALETTE = [
+  '#2d6cdf','#e74c3c','#2ecc71','#f39c12','#9b59b6',
+  '#1abc9c','#e67e22','#3498db','#e84393','#00b894',
+  '#6c5ce7','#fd79a8','#636e72','#d63031','#0984e3',
+  '#00cec9','#fdcb6e','#a29bfe','#fab1a0','#55efc4'
+];
+
+let CATEGORIES = [];
+let CLUB_COLORS = {};
+let refreshInterval = 30000;
+let nextRefreshAt = 0;
+let previousData = null; // for detecting changes
+let countdownTimer = null;
+
+const tooltip = document.getElementById('tooltip');
+function showTT(e, html) {
+  tooltip.innerHTML = html;
+  tooltip.style.display = 'block';
+  tooltip.style.left = Math.min(e.clientX + 12, window.innerWidth - 260) + 'px';
+  tooltip.style.top = (e.clientY - 8) + 'px';
+}
+function hideTT() { tooltip.style.display = 'none'; }
+function pct(v, min, max) { return max === min ? 50 : ((v - min) / (max - min)) * 100; }
+
+// ─── Data fetching ────────────────────────────────────────────
+async function fetchData() {
+  try {
+    const resp = await fetch(`${API_BASE}/api/data`);
+    const json = await resp.json();
+
+    // Detect changes
+    const newDataStr = JSON.stringify(json.categories.map(c => c.gymnasts.map(g => g.total)));
+    const changed = previousData !== null && previousData !== newDataStr;
+    previousData = newDataStr;
+
+    CATEGORIES = json.categories;
+    refreshInterval = json.refreshInterval || 30000;
+
+    // Build club colors
+    const allClubs = [...new Set(CATEGORIES.flatMap(c => c.gymnasts.map(g => g.club)))].sort();
+    allClubs.forEach((c, i) => { CLUB_COLORS[c] = COLOR_PALETTE[i % COLOR_PALETTE.length]; });
+
+    updateLiveBar(json.lastFetchTime, changed);
+    renderAll();
+    scheduleNext();
+  } catch (e) {
+    document.getElementById('live-dot').className = 'live-dot stale';
+    document.getElementById('live-status').textContent = 'Erreur connexion';
+    scheduleNext();
+  }
+}
+
+function forceRefresh() {
+  const btn = document.getElementById('live-refresh');
+  btn.disabled = true;
+  btn.textContent = '...';
+  fetch(`${API_BASE}/api/refresh`).then(() => {
+    setTimeout(() => { fetchData().then(() => { btn.disabled = false; btn.textContent = 'Actualiser'; }); }, 2000);
+  });
+}
+
+function updateLiveBar(fetchTime, changed) {
+  const dot = document.getElementById('live-dot');
+  const status = document.getElementById('live-status');
+  const time = document.getElementById('live-time');
+  dot.className = 'live-dot ok';
+  status.textContent = changed ? 'Mis a jour !' : 'En direct';
+  if (changed) { status.style.color = '#2ecc71'; setTimeout(() => { status.style.color = ''; status.textContent = 'En direct'; }, 3000); }
+  time.textContent = fetchTime ? `Derniere MAJ: ${new Date(fetchTime).toLocaleTimeString('fr-FR')}` : '';
+}
+
+function scheduleNext() {
+  nextRefreshAt = Date.now() + refreshInterval;
+  if (countdownTimer) clearInterval(countdownTimer);
+  countdownTimer = setInterval(() => {
+    const remaining = Math.max(0, Math.ceil((nextRefreshAt - Date.now()) / 1000));
+    document.getElementById('live-countdown').textContent = `Prochain refresh: ${remaining}s`;
+    if (remaining <= 0) { clearInterval(countdownTimer); fetchData(); }
+  }, 1000);
+}
+
+// ─── Rendering (preserved state) ──────────────────────────────
+let activeCat = 0;
+let activeSubTabs = {};  // catIdx -> sub tab id
+let catStates = {};      // catIdx -> { sortCol, sortDir, search, clubFilter, activeClubViz, expandedTeams }
+
+function getState(ci) {
+  if (!catStates[ci]) catStates[ci] = { sortCol: 'total', sortDir: 'desc', search: '', clubFilter: '', activeClubViz: null, expandedTeams: new Set() };
+  return catStates[ci];
+}
+
+function renderAll() {
+  const app = document.getElementById('app');
+
+  // Build cat tabs
+  let html = '<div class="cat-tabs" id="cat-tabs">';
+  CATEGORIES.forEach((c, i) => {
+    const updated = c.fetchedAt ? new Date(c.fetchedAt).toLocaleTimeString('fr-FR') : '';
+    html += `<div class="cat-tab${i === activeCat ? ' active' : ''}" onclick="switchCat(${i})">
+      ${c.label}<span class="cat-count">${c.gymnasts.length} gym. · ${c.teams.length} eq.</span>
+      <span class="cat-updated">${updated}</span></div>`;
+  });
+  html += '</div>';
+
+  // Build each category content
+  CATEGORIES.forEach((c, ci) => {
+    const id = `c${ci}`;
+    const sub = activeSubTabs[ci] || 'ind';
+    const clubs = [...new Set(c.gymnasts.map(g => g.club))].sort();
+    const apps = c.apparatus;
+    const st = getState(ci);
+
+    html += `<div class="cat-content${ci === activeCat ? ' active' : ''}" id="${id}">`;
+    html += `<div class="stats" id="${id}-stats"></div>`;
+
+    // Sub tabs
+    html += `<div class="sub-tabs">
+      <button class="sub-tab${sub==='ind'?' active':''}" onclick="switchSub(${ci},'ind')">Classement Individuel</button>
+      <button class="sub-tab${sub==='viz'?' active':''}" onclick="switchSub(${ci},'viz')">Visualisation Ecarts</button>
+      <button class="sub-tab${sub==='team'?' active':''}" onclick="switchSub(${ci},'team')">Pivot par Equipe</button>
+      <button class="sub-tab${sub==='club'?' active':''}" onclick="switchSub(${ci},'club')">Pivot par Club</button>
+    </div>`;
+
+    // Individual tab
+    html += `<div class="sub-content${sub==='ind'?' active':''}" id="${id}-ind">`;
+    html += `<div class="controls">
+      <label>Recherche :</label><input type="text" id="${id}-search" value="${st.search}" oninput="onSearch(${ci},this.value)" placeholder="Nom, prenom, club...">
+      <label>Club :</label><select id="${id}-club" onchange="onClubFilter(${ci},this.value)"><option value="">Tous</option>${clubs.map(cl => `<option value="${cl}"${st.clubFilter===cl?' selected':''}>${cl}</option>`).join('')}</select>
+      <button class="reset-btn" onclick="onReset(${ci})">Reset</button>
+    </div>`;
+    html += `<div class="table-wrap"><table><thead><tr>
+      <th onclick="onSort(${ci},'rank')">Pos.<span class="arrow"></span></th>
+      <th onclick="onSort(${ci},'lastname')">Nom<span class="arrow"></span></th>
+      <th onclick="onSort(${ci},'firstname')">Prenom<span class="arrow"></span></th>
+      <th onclick="onSort(${ci},'club')">Club<span class="arrow"></span></th>
+      ${apps.map(a => `<th onclick="onSort(${ci},'${a}')">${a.replace('Barres asymétriques','Barres')}<span class="arrow"></span></th>`).join('')}
+      <th onclick="onSort(${ci},'total')">Total<span class="arrow"></span></th>
+    </tr></thead><tbody id="${id}-tbody"></tbody></table></div>`;
+    html += '</div>';
+
+    // Viz tab
+    html += `<div class="sub-content${sub==='viz'?' active':''}" id="${id}-viz">
+      <div class="viz-wrap"><h3>${c.label} — Ecarts de performance</h3><p class="viz-hint">Distance horizontale = ecart reel. Cliquez un club pour filtrer.</p>
+      <div id="${id}-timeline" style="position:relative;height:50px;margin:40px 48px 0"></div>
+      <div id="${id}-axis" class="tl-axis" style="margin-top:6px"></div><div style="height:28px"></div>
+      <div class="viz-legend" id="${id}-legend"></div></div>
+      <div class="viz-wrap"><h3>Par agres</h3>
+      ${apps.map(a => `<div class="swim-lane"><span class="swim-lane-label">${a.replace('Barres asymétriques','Barres')}</span><div class="swim-lane-track" id="${id}-lane-${a.replace(/\s+/g,'_')}"></div></div>`).join('')}
+      <div id="${id}-lanes-axis" class="tl-axis" style="margin-top:6px"></div><div style="height:28px"></div></div>
+      <div class="viz-wrap"><h3>Plus grands ecarts consecutifs</h3>
+      <div class="table-wrap"><table><thead><tr><th>Entre</th><th>Au-dessus</th><th>Score</th><th>En-dessous</th><th>Score</th><th>Ecart</th><th style="min-width:80px"></th></tr></thead><tbody id="${id}-gaps"></tbody></table></div></div>
+    </div>`;
+
+    // Team tab
+    html += `<div class="sub-content${sub==='team'?' active':''}" id="${id}-team">
+      <div class="viz-wrap"><h3>Classement par equipe</h3><p class="viz-hint">Cliquez pour deplier.</p>
+      <div class="table-wrap"><table><thead><tr><th>Pos.</th><th>Equipe</th><th>Gym.</th><th>Total</th><th>Moy.</th><th>Meilleure</th><th>Ecart</th></tr></thead><tbody id="${id}-team-body"></tbody></table></div></div>
+      <div class="viz-wrap"><h3>Etendue des scores</h3><div id="${id}-team-viz"></div></div>
+    </div>`;
+
+    // Club tab
+    html += `<div class="sub-content${sub==='club'?' active':''}" id="${id}-club">
+      <div class="viz-wrap"><h3>Moyenne par club</h3>
+      <div class="table-wrap"><table><thead><tr><th>Club</th><th>Gym.</th><th>Moy.</th><th>Meilleur</th>${apps.map(a => `<th>M. ${a.replace('Barres asymétriques','B.')}</th>`).join('')}</tr></thead><tbody id="${id}-club-body"></tbody></table></div></div>
+    </div>`;
+
+    html += '</div>';
+  });
+
+  app.innerHTML = html;
+
+  // Now populate dynamic content for each category
+  CATEGORIES.forEach((c, ci) => populateCategory(ci));
+}
+
+function populateCategory(ci) {
+  const cat = CATEGORIES[ci];
+  if (!cat) return;
+  const id = `c${ci}`;
+  const data = cat.gymnasts;
+  const apps = cat.apparatus;
+  const st = getState(ci);
+
+  const appMax = {};
+  apps.forEach(a => { appMax[a] = Math.max(...data.map(g => g.scores[a] || 0), 0.01); });
+  const totalMax = Math.max(...data.map(g => g.total), 0.01);
+  const clubs = [...new Set(data.map(g => g.club))].sort();
+
+  // Stats
+  function getVal(g, col) {
+    if (col === 'rank' || col === 'total') return g.total;
+    if (col === 'lastname') return g.lastname;
+    if (col === 'firstname') return g.firstname;
+    if (col === 'club') return g.club;
+    return g.scores[col] || 0;
+  }
+
+  let filtered = data.filter(g => {
+    if (st.clubFilter && g.club !== st.clubFilter) return false;
+    if (st.search) { const s = st.search.toLowerCase(); if (!(g.lastname.toLowerCase().includes(s) || g.firstname.toLowerCase().includes(s) || g.club.toLowerCase().includes(s))) return false; }
+    return true;
+  });
+  filtered.sort((a, b) => {
+    let va = getVal(a, st.sortCol), vb = getVal(b, st.sortCol);
+    if (typeof va === 'string') return st.sortDir === 'asc' ? va.localeCompare(vb) : vb.localeCompare(va);
+    return st.sortDir === 'asc' ? va - vb : vb - va;
+  });
+  let rank = 1;
+  filtered.forEach((g, i) => { if (i > 0 && getVal(filtered[i-1], st.sortCol) !== getVal(g, st.sortCol)) rank = i+1; g._rank = rank; });
+
+  // Stats bar
+  const statsEl = document.getElementById(id + '-stats');
+  if (statsEl) {
+    const avg = filtered.length ? filtered.reduce((s, g) => s + g.total, 0) / filtered.length : 0;
+    const best = filtered.length ? Math.max(...filtered.map(g => g.total)) : 0;
+    statsEl.innerHTML = `<div class="stat-card"><div class="val">${filtered.length}</div><div class="lbl">Gymnastes</div></div>
+      <div class="stat-card"><div class="val">${best.toFixed(3)}</div><div class="lbl">Meilleur</div></div>
+      <div class="stat-card"><div class="val">${avg.toFixed(3)}</div><div class="lbl">Moyenne</div></div>
+      <div class="stat-card"><div class="val">${cat.teams.length}</div><div class="lbl">Equipes</div></div>`;
+  }
+
+  // Table
+  const tbody = document.getElementById(id + '-tbody');
+  if (tbody) {
+    tbody.innerHTML = filtered.map(g => `<tr>
+      <td class="rank">${MEDALS[g._rank] || g._rank}</td>
+      <td><strong>${g.lastname}</strong></td><td>${g.firstname}</td><td>${g.club}</td>
+      ${apps.map(a => { const v = g.scores[a]||0; return `<td class="num bar-cell"><div class="bar" style="width:${(v/appMax[a])*100}%"></div><span>${v.toFixed(3)}</span></td>`; }).join('')}
+      <td class="num total bar-cell"><div class="bar" style="width:${(g.total/totalMax)*100}%;background:rgba(45,108,223,0.12)"></div><span>${g.total.toFixed(3)}</span></td>
+    </tr>`).join('');
+  }
+
+  // Timeline viz
+  const sorted = [...data].sort((a, b) => b.total - a.total);
+  const tl = document.getElementById(id + '-timeline');
+  if (tl && sorted.length) {
+    tl.innerHTML = '';
+    const min = Math.floor(sorted[sorted.length-1].total);
+    const max = Math.ceil(sorted[0].total);
+    sorted.forEach((g, i) => {
+      const x = pct(g.total, min, max);
+      const dot = document.createElement('div');
+      dot.className = 'tl-dot';
+      dot.style.cssText = `left:${x}%;top:50%;background:${CLUB_COLORS[g.club]||'#888'}`;
+      if (st.activeClubViz && g.club !== st.activeClubViz) dot.style.opacity = '0.12';
+      const ri = i+1, gap = i > 0 ? (sorted[i-1].total - g.total).toFixed(3) : null;
+      dot.addEventListener('mouseenter', e => showTT(e, `<div style="font-weight:700">${g.firstname} ${g.lastname}</div><div style="color:#aab;font-size:0.7rem">${g.club}</div><div style="color:#7bf;font-weight:700;margin-top:3px">Total: ${g.total.toFixed(3)}</div><div style="color:#fc6;font-size:0.7rem">Pos: ${ri}</div>${gap?`<div style="color:#f99;font-size:0.7rem">-${gap} vs prec.</div>`:''}`));
+      dot.addEventListener('mousemove', e => { tooltip.style.left=Math.min(e.clientX+12,window.innerWidth-260)+'px'; tooltip.style.top=(e.clientY-8)+'px'; });
+      dot.addEventListener('mouseleave', hideTT);
+      tl.appendChild(dot);
+    });
+    const ax = document.getElementById(id+'-axis');
+    if (ax) { ax.innerHTML = ''; for (let v=Math.ceil(min);v<=Math.floor(max);v++) { const x=pct(v,min,max); ax.innerHTML+=`<div class="tl-tick" style="left:${x}%"></div><div class="tl-tick-label" style="left:${x}%">${v}</div>`; } }
+  }
+
+  // Apparatus lanes
+  let gMin=Infinity, gMax=-Infinity;
+  data.forEach(g => apps.forEach(a => { gMin=Math.min(gMin,g.scores[a]||0); gMax=Math.max(gMax,g.scores[a]||0); }));
+  gMin=Math.floor(gMin); gMax=Math.ceil(gMax);
+  apps.forEach(a => {
+    const track = document.getElementById(id+'-lane-'+a.replace(/\s+/g,'_'));
+    if (!track) return;
+    track.innerHTML = '';
+    [...data].sort((x,y)=>(y.scores[a]||0)-(x.scores[a]||0)).forEach((g,i) => {
+      const v=g.scores[a]||0; const x=pct(v,gMin,gMax);
+      const dot=document.createElement('div'); dot.className='tl-dot';
+      dot.style.cssText=`left:${x}%;background:${CLUB_COLORS[g.club]||'#888'}`;
+      if (st.activeClubViz && g.club!==st.activeClubViz) dot.style.opacity='0.12';
+      dot.addEventListener('mouseenter',e=>showTT(e,`<div style="font-weight:700">${g.firstname} ${g.lastname}</div><div style="color:#aab;font-size:0.7rem">${g.club}</div><div style="color:#7bf;font-weight:700;margin-top:3px">${a}: ${v.toFixed(3)}</div><div style="color:#fc6;font-size:0.7rem">Rang: ${i+1}</div>`));
+      dot.addEventListener('mousemove',e=>{tooltip.style.left=Math.min(e.clientX+12,window.innerWidth-260)+'px';tooltip.style.top=(e.clientY-8)+'px';});
+      dot.addEventListener('mouseleave',hideTT);
+      track.appendChild(dot);
+    });
+  });
+  const lanesAx=document.getElementById(id+'-lanes-axis');
+  if(lanesAx){lanesAx.innerHTML='';for(let v=Math.ceil(gMin);v<=Math.floor(gMax);v++){const x=pct(v,gMin,gMax);lanesAx.innerHTML+=`<div class="tl-tick" style="left:${x}%"></div><div class="tl-tick-label" style="left:${x}%">${v}</div>`;}}
+
+  // Gaps
+  const gapsBody=document.getElementById(id+'-gaps');
+  if(gapsBody&&sorted.length>1){
+    const gaps=[];for(let i=1;i<sorted.length;i++)gaps.push({i,gap:sorted[i-1].total-sorted[i].total,a:sorted[i-1],b:sorted[i]});
+    gaps.sort((a,b)=>b.gap-a.gap);const mx=gaps[0]?.gap||1;
+    gapsBody.innerHTML=gaps.slice(0,8).map(g=>{const color=g.gap>1?'#e74c3c':g.gap>0.5?'#f39c12':'#2ecc71';return`<tr><td class="num">${g.i}-${g.i+1}</td><td><strong>${g.a.lastname}</strong> ${g.a.firstname}</td><td class="num">${g.a.total.toFixed(3)}</td><td><strong>${g.b.lastname}</strong> ${g.b.firstname}</td><td class="num">${g.b.total.toFixed(3)}</td><td class="num" style="font-weight:700;color:${color}">-${g.gap.toFixed(3)}</td><td><div class="gap-bar-bg"><div class="gap-bar-fill" style="width:${(g.gap/mx)*100}%;background:${color}"></div></div></td></tr>`;}).join('');
+  }
+
+  // Legend
+  const legend=document.getElementById(id+'-legend');
+  if(legend){legend.innerHTML='';clubs.forEach(c=>{const item=document.createElement('div');item.className='viz-legend-item'+(st.activeClubViz&&st.activeClubViz!==c?' dimmed':'');item.innerHTML=`<div class="viz-legend-dot" style="background:${CLUB_COLORS[c]||'#888'}"></div>${c}`;item.addEventListener('click',()=>{st.activeClubViz=st.activeClubViz===c?null:c;populateCategory(ci);});legend.appendChild(item);});}
+
+  // Team pivot
+  const teamBody=document.getElementById(id+'-team-body');
+  if(teamBody){
+    const teamMap={};data.forEach(g=>{const k=g.club+'|'+g.team;if(!teamMap[k])teamMap[k]={club:g.club,team:g.team,members:[]};teamMap[k].members.push(g);});
+    let teams=Object.entries(teamMap).map(([key,t])=>{t.members.sort((a,b)=>b.total-a.total);const off=cat.teams.find(tt=>tt.club===t.club&&tt.label===t.team);const total=off?off.total:t.members.slice(0,3).reduce((s,g)=>s+g.total,0);const avg=t.members.reduce((s,g)=>s+g.total,0)/t.members.length;return{key,...t,officialTotal:total,avg,best:t.members[0].total,worst:t.members[t.members.length-1].total,spread:t.members[0].total-t.members[t.members.length-1].total};});
+    teams.sort((a,b)=>b.officialTotal-a.officialTotal);
+    let th='';teams.forEach((t,idx)=>{const exp=st.expandedTeams.has(t.key);
+      th+=`<tr class="team-row${exp?' expanded':''}" onclick="toggleTeam(${ci},'${t.key.replace(/'/g,"\\'")}')"><td class="rank">${MEDALS0[idx]||idx+1}</td><td><strong>${t.club}</strong> — ${t.team}</td><td class="num">${t.members.length}</td><td class="num total">${t.officialTotal.toFixed(3)}</td><td class="num">${t.avg.toFixed(3)}</td><td class="num">${t.best.toFixed(3)}</td><td class="num">${t.spread.toFixed(3)}</td></tr>`;
+      t.members.forEach((g,mi)=>{th+=`<tr class="member-row${exp?'':' member-hidden'}"><td>${mi+1}</td><td>${mi<3?'⭐ ':''}<strong>${g.lastname}</strong> ${g.firstname}</td><td></td><td class="num" style="${mi<3?'font-weight:700':'color:#aaa'}">${g.total.toFixed(3)}</td><td class="num" style="font-size:0.7rem;color:#888">${apps.map(a=>(a[0]+':'+(g.scores[a]||0).toFixed(1))).join(' ')}</td><td></td><td></td></tr>`;});
+    });teamBody.innerHTML=th;
+
+    // Team viz
+    const viz=document.getElementById(id+'-team-viz');
+    if(viz&&data.length){
+      const allT=data.map(g=>g.total);const mnI=Math.floor(Math.min(...allT));const mxI=Math.ceil(Math.max(...allT));
+      let vh='';teams.forEach((t,idx)=>{const color=CLUB_COLORS[t.club]||'#888';const left=pct(t.worst,mnI,mxI);const right=pct(t.best,mnI,mxI);
+        vh+=`<div class="team-bar-row"><div class="team-bar-label">${idx+1}. ${t.club} ${t.team}</div><div class="team-bar-track"><div class="team-bar-range" style="left:${left}%;width:${right-left}%;background:${color}"></div>`;
+        t.members.forEach(g=>{vh+=`<div class="team-bar-dot" style="left:${pct(g.total,mnI,mxI)}%;background:${color}" title="${g.firstname} ${g.lastname}: ${g.total.toFixed(3)}"></div>`;});
+        vh+=`</div><div class="team-bar-val">${t.officialTotal.toFixed(3)}</div></div>`;
+      });
+      vh+=`<div class="team-bar-row"><div class="team-bar-label"></div><div style="flex:1;position:relative;height:16px">`;
+      for(let v=Math.ceil(mnI);v<=Math.floor(mxI);v+=2)vh+=`<span style="position:absolute;left:${pct(v,mnI,mxI)}%;transform:translateX(-50%);font-size:0.6rem;color:#aaa">${v}</span>`;
+      vh+='</div><div class="team-bar-val"></div></div>';viz.innerHTML=vh;
+    }
+  }
+
+  // Club pivot
+  const clubBody=document.getElementById(id+'-club-body');
+  if(clubBody){
+    const clubMap={};data.forEach(g=>{if(!clubMap[g.club])clubMap[g.club]=[];clubMap[g.club].push(g);});
+    let rows=Object.entries(clubMap).map(([club,members])=>{const avg=fn=>members.reduce((s,g)=>s+fn(g),0)/members.length;return{club,count:members.length,avgTotal:avg(g=>g.total),best:Math.max(...members.map(g=>g.total)),appAvg:apps.map(a=>avg(g=>g.scores[a]||0))};});
+    rows.sort((a,b)=>b.avgTotal-a.avgTotal);
+    clubBody.innerHTML=rows.map(r=>`<tr><td><strong>${r.club}</strong></td><td class="num">${r.count}</td><td class="num"><strong>${r.avgTotal.toFixed(3)}</strong></td><td class="num">${r.best.toFixed(3)}</td>${r.appAvg.map(v=>`<td class="num">${v.toFixed(3)}</td>`).join('')}</tr>`).join('');
+  }
+}
+
+// ─── UI event handlers ────────────────────────────────────────
+function switchCat(i) { activeCat = i; renderAll(); }
+function switchSub(ci, sub) { activeSubTabs[ci] = sub; renderAll(); }
+function onSort(ci, col) {
+  const st = getState(ci);
+  if (st.sortCol === col) st.sortDir = st.sortDir === 'asc' ? 'desc' : 'asc';
+  else { st.sortCol = col; st.sortDir = ['lastname','firstname','club'].includes(col) ? 'asc' : 'desc'; }
+  populateCategory(ci);
+}
+function onSearch(ci, val) { getState(ci).search = val; populateCategory(ci); }
+function onClubFilter(ci, val) { getState(ci).clubFilter = val; populateCategory(ci); }
+function onReset(ci) {
+  const st = getState(ci);
+  st.sortCol='total'; st.sortDir='desc'; st.search=''; st.clubFilter='';
+  document.getElementById(`c${ci}-search`).value = '';
+  document.getElementById(`c${ci}-club`).value = '';
+  populateCategory(ci);
+}
+function toggleTeam(ci, key) {
+  const st = getState(ci);
+  if (st.expandedTeams.has(key)) st.expandedTeams.delete(key); else st.expandedTeams.add(key);
+  populateCategory(ci);
+}
+
+// ─── Start ────────────────────────────────────────────────────
+fetchData();
+</script>
+</body>
+</html>
