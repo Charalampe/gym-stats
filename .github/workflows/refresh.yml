@@ -1,10 +1,10 @@
 name: Refresh live scores
 
 on:
-  # Every 2 minutes during competition hours (Sat-Sun, 8h-20h Paris time)
-  schedule:
-    - cron: '*/2 * * * *'
-  # Manual trigger
+  # Cron disabled — uncomment to enable auto-refresh
+  # schedule:
+  #   - cron: '*/2 * * * *'
+  # Manual trigger only
   workflow_dispatch:
 
 permissions:
