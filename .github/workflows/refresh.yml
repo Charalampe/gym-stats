@@ -1,0 +1,48 @@
+name: Refresh live scores
+
+on:
+  # Every 2 minutes during competition hours (Sat-Sun, 8h-20h Paris time)
+  schedule:
+    - cron: '*/2 * * * *'
+  # Manual trigger
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install Playwright
+        run: |
+          npm install playwright
+          npx playwright install chromium
+
+      - name: Fetch fresh data
+        run: node fetch_data.js
+
+      - name: Build static page
+        run: node build_page.js
+
+      - name: Copy to index.html
+        run: cp gym_rueil_all.html index.html
+
+      - name: Commit & push if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add index.html all_results.json
+          if git diff --cached --quiet; then
+            echo "No changes detected"
+          else
+            git commit -m "Auto-refresh scores $(date -u +'%Y-%m-%d %H:%M UTC')"
+            git push
+          fi
