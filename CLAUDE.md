@@ -8,7 +8,7 @@ Static + live dashboard for French gymnastics competition results (GAF, Départe
 
 - **FFGym API requires browser session auth** — direct HTTP calls return 401. All data fetching must go through Playwright by navigating to `live.ffgym.fr` pages and intercepting API responses.
 - **API endpoint pattern**: `https://server.ffgym.fr/api/live/results/{category_code}` — returns JSON with teams, entities (gymnasts), apparatus marks.
-- **Event ID**: `20042` — this is the Rueil-Malmaison competition. Category codes are like `D0920002.55932.D1`.
+- **Event IDs**: `20042` (Rueil-Malmaison Dept 92), `19347` (Regional). Category codes are like `D0920002.55932.D1` or `R0110106.56009.R1`.
 - **GitHub Pages = static snapshot**. The GitHub Action regenerates `index.html` periodically. For real-time (<30s), use the local server.
 
 ## Data Flow
@@ -20,7 +20,7 @@ Static + live dashboard for French gymnastics competition results (GAF, Départe
 ## How to Add a New Competition
 
 1. Find the event ID on `live.ffgym.fr` (it's in the URL: `/result/{EVENT_ID}/...`)
-2. Update `EVENT_ID` in `fetch_data.js`, `gym_server.js`, and `check_cats.js`
+2. Add the event ID to the `EVENTS` array in `fetch_data.js` and `gym_server.js`
 3. Run `node fetch_data.js && node build_page.js`
 4. Copy `gym_rueil_all.html` to `index.html`
 

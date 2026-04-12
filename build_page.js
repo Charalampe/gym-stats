@@ -62,14 +62,21 @@ for (const [code, catInfo] of Object.entries(allResults)) {
     code,
     label: catInfo.label,
     entityType: catInfo.entityType,
+    eventId: catInfo.eventId,
+    eventLabel: catInfo.eventLabel,
     apparatus: apparatusList,
     gymnasts,
     teams: teamList
   });
 }
 
-// Sort categories by label
-categories.sort((a, b) => a.label.localeCompare(b.label));
+// Sort categories by event label then category label
+categories.sort((a, b) => {
+  const ea = a.eventLabel || '';
+  const eb = b.eventLabel || '';
+  if (ea !== eb) return ea.localeCompare(eb);
+  return a.label.localeCompare(b.label);
+});
 
 console.log(`Processed ${categories.length} categories:`);
 categories.forEach(c => console.log(`  ${c.label}: ${c.gymnasts.length} gymnasts, ${c.teams.length} teams, apparatus: ${c.apparatus.join(', ')}`));
@@ -87,12 +94,46 @@ const allClubs = [...new Set(categories.flatMap(c => c.gymnasts.map(g => g.club)
 const CLUB_COLORS = {};
 allClubs.forEach((c, i) => { CLUB_COLORS[c] = CLUB_COLORS_PALETTE[i % CLUB_COLORS_PALETTE.length]; });
 
+// Group categories by event
+const eventGroups = [];
+let _currentEvent = null;
+for (const cat of categories) {
+  const eid = cat.eventId || 'default';
+  if (!_currentEvent || _currentEvent.id !== eid) {
+    _currentEvent = { id: eid, label: cat.eventLabel || 'Compétition', categories: [] };
+    eventGroups.push(_currentEvent);
+  }
+  _currentEvent.categories.push(cat);
+}
+
+// Build category tabs HTML with event group labels
+let catTabsHtml = '';
+let _globalIdx = 0;
+for (const eg of eventGroups) {
+  if (eventGroups.length > 1) {
+    catTabsHtml += `  <div class="event-label">${eg.label}</div>\n`;
+  }
+  for (const c of eg.categories) {
+    catTabsHtml += `  <div class="cat-tab${_globalIdx === 0 ? ' active' : ''}" data-cat="${_globalIdx}">
+    ${c.label}
+    <span class="cat-count">${c.gymnasts.length} gym. · ${c.teams.length} éq.</span>
+  </div>\n`;
+    _globalIdx++;
+  }
+}
+
+// Dynamic title
+const pageTitle = eventGroups.length === 1 ? eventGroups[0].label : 'Résultats Gymnastique';
+const pageSubtitle = eventGroups.length === 1
+  ? 'Saison 2026'
+  : eventGroups.map(e => e.label).join(' · ');
+
 const html = `<!DOCTYPE html>
 <html lang="fr">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Résultats Gym - Compétition Départementale 92 - Rueil-Malmaison</title>
+  <title>${pageTitle}</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: 'Segoe UI', system-ui, sans-serif; background: #f0f2f5; color: #1a1a2e; padding: 16px; }
@@ -209,20 +250,22 @@ const html = `<!DOCTYPE html>
     .gap-bar-bg { background: #f0f0f0; border-radius: 3px; height: 12px; position: relative; }
     .gap-bar-fill { height: 100%; border-radius: 3px; }
 
+    .event-label {
+      width: 100%; font-size: 0.85rem; font-weight: 700; color: #1a1a2e;
+      margin-top: 10px; padding: 4px 0; border-bottom: 2px solid #2d6cdf; text-align: center;
+    }
+    .event-label:first-child { margin-top: 0; }
+
     .section-title { font-size: 0.9rem; font-weight: 700; color: #1a1a2e; margin: 16px 0 8px; }
   </style>
 </head>
 <body>
 
-<h1>Compétition Départementale 92 — GAF</h1>
-<p class="subtitle">Rueil-Malmaison · Saison 2026 · Fédérale B & Trophée ID</p>
+<h1>${pageTitle}</h1>
+<p class="subtitle">${pageSubtitle}</p>
 
 <div class="cat-tabs" id="cat-tabs">
-${categories.map((c, i) => `  <div class="cat-tab${i === 0 ? ' active' : ''}" data-cat="${i}">
-    ${c.label}
-    <span class="cat-count">${c.gymnasts.length} gym. · ${c.teams.length} éq.</span>
-  </div>`).join('\n')}
-</div>
+${catTabsHtml}</div>
 
 ${categories.map((c, ci) => {
   const catId = `cat${ci}`;

@@ -4,15 +4,15 @@ const path = require('path');
 const { chromium } = require('playwright');
 
 const PORT = 3092;
-const EVENT_ID = 20042;
+const EVENTS = [20042, 19347];
 const REFRESH_INTERVAL = 30_000; // 30s
 
 let browser, page;
-let cachedEvent = null;
-let cachedResults = {};   // code -> { label, code, entityType, data, fetchedAt }
+let cachedEvents = {};   // eventId -> event metadata
+let cachedResults = {};   // code -> { label, code, entityType, eventId, eventLabel, data, fetchedAt }
 let lastFetchTime = null;
 let fetchInProgress = false;
-let categoryCodes = [];
+let categoryCodes = [];   // all category codes across all events
 
 // ─── Playwright: intercept responses ──────────────────────────
 async function initBrowser() {
@@ -24,19 +24,33 @@ async function initBrowser() {
   page.on('response', async (response) => {
     const url = response.url();
     try {
-      if (url.includes(`/api/live/events/${EVENT_ID}`)) {
-        const text = await response.text();
-        cachedEvent = JSON.parse(text);
-        categoryCodes = cachedEvent.categories.map(c => c.code);
+      for (const eventId of EVENTS) {
+        if (url.includes(`/api/live/events/${eventId}`)) {
+          const text = await response.text();
+          cachedEvents[eventId] = JSON.parse(text);
+          const codes = cachedEvents[eventId].categories.map(c => c.code);
+          for (const code of codes) {
+            if (!categoryCodes.includes(code)) categoryCodes.push(code);
+          }
+          break;
+        }
       }
       if (url.includes('/api/live/results/')) {
         const code = url.split('/api/live/results/')[1];
         const text = await response.text();
-        const catInfo = cachedEvent?.categories?.find(c => c.code === code);
+        // Find which event this category belongs to
+        let catInfo = null;
+        let eventId = null;
+        for (const [eid, ev] of Object.entries(cachedEvents)) {
+          const found = ev.categories?.find(c => c.code === code);
+          if (found) { catInfo = found; eventId = Number(eid); break; }
+        }
         cachedResults[code] = {
           label: catInfo?.label || code,
           code,
           entityType: catInfo?.entityType || 'EQU',
+          eventId,
+          eventLabel: cachedEvents[eventId]?.label || null,
           data: JSON.parse(text),
           fetchedAt: new Date().toISOString()
         };
@@ -56,23 +70,29 @@ async function fetchAllData() {
   console.log('[fetch] Starting refresh...');
 
   try {
-    // If we don't have event data yet, navigate to first page
-    if (!cachedEvent || categoryCodes.length === 0) {
-      await page.goto(`https://live.ffgym.fr/result/${EVENT_ID}`, {
-        waitUntil: 'networkidle', timeout: 30000
-      });
-      await page.waitForTimeout(2000);
+    // Fetch event data for any events we don't have yet
+    for (const eventId of EVENTS) {
+      if (!cachedEvents[eventId]) {
+        await page.goto(`https://live.ffgym.fr/result/${eventId}`, {
+          waitUntil: 'networkidle', timeout: 30000
+        });
+        await page.waitForTimeout(2000);
+      }
     }
 
     // Navigate to each category page to trigger the results API call
-    const codes = categoryCodes.length > 0 ? categoryCodes : ['D0920002.55932.D1'];
-    for (const code of codes) {
+    for (const code of categoryCodes) {
       // Skip if we just fetched it in the last 5s (from the initial nav)
       if (cachedResults[code] && (Date.now() - new Date(cachedResults[code].fetchedAt).getTime()) < 5000) {
         continue;
       }
+      // Find which event this code belongs to
+      let eventId = null;
+      for (const [eid, ev] of Object.entries(cachedEvents)) {
+        if (ev.categories.some(c => c.code === code)) { eventId = eid; break; }
+      }
       console.log(`[fetch]   -> ${code}`);
-      await page.goto(`https://live.ffgym.fr/result/${EVENT_ID}/${code}`, {
+      await page.goto(`https://live.ffgym.fr/result/${eventId || EVENTS[0]}/${code}`, {
         waitUntil: 'networkidle', timeout: 30000
       });
       await page.waitForTimeout(1500);
@@ -119,9 +139,18 @@ function processResults() {
     gymnasts.sort((a, b) => b.total - a.total);
     teamsList.sort((a, b) => b.total - a.total);
 
-    categories.push({ code, label: catInfo.label, entityType: catInfo.entityType, apparatus: apparatusList, gymnasts, teams: teamsList, fetchedAt: catInfo.fetchedAt });
+    categories.push({
+      code, label: catInfo.label, entityType: catInfo.entityType,
+      eventId: catInfo.eventId, eventLabel: catInfo.eventLabel,
+      apparatus: apparatusList, gymnasts, teams: teamsList, fetchedAt: catInfo.fetchedAt
+    });
   }
-  categories.sort((a, b) => a.label.localeCompare(b.label));
+  categories.sort((a, b) => {
+    const ea = a.eventLabel || '';
+    const eb = b.eventLabel || '';
+    if (ea !== eb) return ea.localeCompare(eb);
+    return a.label.localeCompare(b.label);
+  });
   return categories;
 }
 
@@ -141,7 +170,7 @@ const server = http.createServer((req, res) => {
   } else if (url.pathname === '/api/data') {
     const categories = processResults();
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ event: cachedEvent, categories, lastFetchTime, refreshInterval: REFRESH_INTERVAL }));
+    res.end(JSON.stringify({ events: cachedEvents, categories, lastFetchTime, refreshInterval: REFRESH_INTERVAL }));
   } else if (url.pathname === '/api/refresh') {
     fetchAllData();
     res.writeHead(200, { 'Content-Type': 'application/json' });
